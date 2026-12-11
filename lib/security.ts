@@ -4,6 +4,7 @@ import {
   checkBlockedPackageName,
   scanContentForAbuse,
 } from './abuse-guard';
+import { getPanelPort } from './env';
 import type { ServerRuntime } from './types';
 
 const NODE_ALLOWED_BINARIES = new Set(['node', 'npm', 'npx', 'tsx', 'ts-node', 'nodemon']);
@@ -327,8 +328,14 @@ export function parseDotEnvContent(content: string): Record<string, string> {
   return result;
 }
 
-export function allocateNextPort(usedPorts: number[], startPort = 4001, maxPort = 4999): number {
+export function allocateNextPort(
+  usedPorts: number[],
+  startPort = 4001,
+  maxPort = 4999,
+  panelPort = getPanelPort()
+): number {
   const used = new Set(usedPorts);
+  used.add(panelPort);
   for (let port = startPort; port <= maxPort; port += 1) {
     if (!used.has(port)) {
       return port;
@@ -340,7 +347,7 @@ export function allocateNextPort(usedPorts: number[], startPort = 4001, maxPort 
 export function validateServerPort(
   portInput: unknown,
   usedPorts: number[],
-  panelPort = Number(process.env.PORT) || 3000
+  panelPort = getPanelPort()
 ): number {
   const parsed = Number(portInput);
   if (!Number.isInteger(parsed) || parsed < 1024 || parsed > 65535) {

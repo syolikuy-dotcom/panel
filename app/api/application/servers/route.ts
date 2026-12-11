@@ -79,7 +79,8 @@ export async function POST(req: NextRequest) {
     parseSafeStartupCommand(startupCommand, runtime);
 
     const host = getHostInfo();
-    if (host.availableMemoryMb < 512 || host.availableCpuPercent < 10) {
+    const minContainerFloor = host.totalMemoryMb > 0 && host.totalMemoryMb < 1024 ? 256 : 512;
+    if (host.availableMemoryMb < minContainerFloor || host.availableCpuPercent < 10) {
       return NextResponse.json(
         { error: 'Kapasitas RAM atau CPU host sudah mencukupi batas alokasi.' },
         { status: 400 }

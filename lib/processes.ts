@@ -59,6 +59,7 @@ import {
   type NetworkTrafficState,
 } from './network-stats';
 import { parseSafeStartupCommand } from './security';
+import { getPterodactylMemoryMb, isPterodactylEnvironment } from './env';
 import { emitDomainChanged, emitWorkspaceChanged } from './events';
 import type { ConsoleLine, HostInfo, ServerConfig, ServerRuntimeMetrics, ServerStatus } from './types';
 
@@ -2441,6 +2442,19 @@ export async function startServerProcess(serverId: string): Promise<ServerRuntim
   let cwd: string;
   let parsed: ReturnType<typeof parseSafeStartupCommand>;
   try {
+    if (server.runtime === 'python') {
+      const hasPython =
+        hasCommandOnSystem('python3', ['--version']) ||
+        hasCommandOnSystem('python', ['--version']);
+      if (!hasPython) {
+        throw new Error(
+          'Runtime Python (python3) tidak tersedia di container host ini. Gunakan server Node.js atau jalankan panel pada environment yang mendukung Python.'
+        );
+      }
+    } else if (!hasCommandOnSystem('node', ['--version'])) {
+      throw new Error('Runtime Node.js (node) tidak ditemukan pada PATH sistem host.');
+    }
+
     cwd = ensureServerDir(serverId);
 
     const diskUsage = getWorkspaceDiskUsageBytes(cwd);
@@ -2507,6 +2521,10 @@ export async function startServerProcess(serverId: string): Promise<ServerRuntim
   const requiresInstall = needsDependencyInstall(server, cwd);
   state.status = requiresInstall ? 'installing' : 'starting';
   emitStatus(serverId);
+
+  if (isPterodactylEnvironment()) {
+    appendLog(serverId, 'system', `Container host mode aktif · Port internal server: ${server.port}`);
+  }
 
   void launchServerProcess(server, cwd, parsed, !requiresInstall);
   return getServerMetrics(serverId);
@@ -2869,9 +2887,61 @@ function detectSwapMb(): { swapTotalMb: number; swapUsedMb: number; swapFreeMb: 
   return { swapTotalMb: 0, swapUsedMb: 0, swapFreeMb: 0 };
 }
 
+function readCgroupCurrentUsageMb(): number | null {
+  try {
+    if (fs.existsSync('/sys/fs/cgroup/memory.current')) {
+      const rawCur = Number(fs.readFileSync('/sys/fs/cgroup/memory.current', 'utf8').trim());
+      if (Number.isFinite(rawCur) && rawCur >= 0) {
+        let inactiveFileBytes = 0;
+        if (fs.existsSync('/sys/fs/cgroup/memory.stat')) {
+          const memStat = fs.readFileSync('/sys/fs/cgroup/memory.stat', 'utf8');
+          const inactiveMatch = /^inactive_file\s+(\d+)/m.exec(memStat);
+          if (inactiveMatch) {
+            inactiveFileBytes = Number(inactiveMatch[1]) || 0;
+          }
+        }
+        return Math.max(0, Math.round((rawCur - inactiveFileBytes) / 1024 / 1024));
+      }
+    }
+
+    if (fs.existsSync('/sys/fs/cgroup/memory/memory.usage_in_bytes')) {
+      const rawCur = Number(
+        fs.readFileSync('/sys/fs/cgroup/memory/memory.usage_in_bytes', 'utf8').trim()
+      );
+      if (Number.isFinite(rawCur) && rawCur >= 0) {
+        let inactiveFileBytes = 0;
+        if (fs.existsSync('/sys/fs/cgroup/memory/memory.stat')) {
+          const memStat = fs.readFileSync('/sys/fs/cgroup/memory/memory.stat', 'utf8');
+          const inactiveMatch = /^total_inactive_file\s+(\d+)/m.exec(memStat);
+          if (inactiveMatch) {
+            inactiveFileBytes = Number(inactiveMatch[1]) || 0;
+          }
+        }
+        return Math.max(0, Math.round((rawCur - inactiveFileBytes) / 1024 / 1024));
+      }
+    }
+  } catch {
+  }
+  return null;
+}
+
+function estimateContainerSelfUsedMb(): number {
+  let usedMb = Math.round(process.memoryUsage().rss / 1024 / 1024);
+  const map = globalForPm.__nodalProcesses;
+  if (map) {
+    for (const proc of map.values()) {
+      if (Number.isFinite(proc.memoryMb) && proc.memoryMb > 0) {
+        usedMb += Math.round(proc.memoryMb);
+      }
+    }
+  }
+  return Math.max(0, usedMb);
+}
+
 function detectEffectiveMemoryMb(): { totalMemMb: number; freeMemMb: number } {
   const osTotalMb = Math.round(os.totalmem() / 1024 / 1024);
   let osFreeMb = Math.round(os.freemem() / 1024 / 1024);
+  const pteroMemMb = getPterodactylMemoryMb();
 
   try {
     if (fs.existsSync('/proc/meminfo')) {
@@ -2884,75 +2954,50 @@ function detectEffectiveMemoryMb(): { totalMemMb: number; freeMemMb: number } {
   } catch {
   }
 
+  let detectedLimitMb: number | null = null;
   try {
-
     if (fs.existsSync('/sys/fs/cgroup/memory.max')) {
       const rawMax = fs.readFileSync('/sys/fs/cgroup/memory.max', 'utf8').trim();
       const parsedMax = Number(rawMax);
       if (Number.isFinite(parsedMax) && parsedMax > 0) {
         const limitMb = Math.round(parsedMax / 1024 / 1024);
         if (limitMb > 0 && limitMb < osTotalMb) {
-          let usedMb = osTotalMb - osFreeMb;
-          if (fs.existsSync('/sys/fs/cgroup/memory.current')) {
-            const rawCur = Number(
-              fs.readFileSync('/sys/fs/cgroup/memory.current', 'utf8').trim()
-            );
-            if (Number.isFinite(rawCur) && rawCur >= 0) {
-              let inactiveFileBytes = 0;
-              if (fs.existsSync('/sys/fs/cgroup/memory.stat')) {
-                const memStat = fs.readFileSync('/sys/fs/cgroup/memory.stat', 'utf8');
-                const inactiveMatch = /^inactive_file\s+(\d+)/m.exec(memStat);
-                if (inactiveMatch) {
-                  inactiveFileBytes = Number(inactiveMatch[1]) || 0;
-                }
-              }
-              usedMb = Math.max(0, Math.round((rawCur - inactiveFileBytes) / 1024 / 1024));
-            }
-          }
-          return {
-            totalMemMb: limitMb,
-            freeMemMb: Math.max(0, limitMb - usedMb),
-          };
+          detectedLimitMb = limitMb;
         }
       }
     }
 
-    if (fs.existsSync('/sys/fs/cgroup/memory/memory.limit_in_bytes')) {
+    if (detectedLimitMb === null && fs.existsSync('/sys/fs/cgroup/memory/memory.limit_in_bytes')) {
       const rawMax = Number(
-        fs
-          .readFileSync('/sys/fs/cgroup/memory/memory.limit_in_bytes', 'utf8')
-          .trim()
+        fs.readFileSync('/sys/fs/cgroup/memory/memory.limit_in_bytes', 'utf8').trim()
       );
       if (Number.isFinite(rawMax) && rawMax > 0) {
         const limitMb = Math.round(rawMax / 1024 / 1024);
         if (limitMb > 0 && limitMb < osTotalMb) {
-          let usedMb = osTotalMb - osFreeMb;
-          if (fs.existsSync('/sys/fs/cgroup/memory/memory.usage_in_bytes')) {
-            const rawCur = Number(
-              fs
-                .readFileSync('/sys/fs/cgroup/memory/memory.usage_in_bytes', 'utf8')
-                .trim()
-            );
-            if (Number.isFinite(rawCur) && rawCur >= 0) {
-              let inactiveFileBytes = 0;
-              if (fs.existsSync('/sys/fs/cgroup/memory/memory.stat')) {
-                const memStat = fs.readFileSync('/sys/fs/cgroup/memory/memory.stat', 'utf8');
-                const inactiveMatch = /^total_inactive_file\s+(\d+)/m.exec(memStat);
-                if (inactiveMatch) {
-                  inactiveFileBytes = Number(inactiveMatch[1]) || 0;
-                }
-              }
-              usedMb = Math.max(0, Math.round((rawCur - inactiveFileBytes) / 1024 / 1024));
-            }
-          }
-          return {
-            totalMemMb: limitMb,
-            freeMemMb: Math.max(0, limitMb - usedMb),
-          };
+          detectedLimitMb = limitMb;
         }
       }
     }
   } catch {
+  }
+
+  const effectiveLimitMb =
+    pteroMemMb !== null
+      ? detectedLimitMb !== null
+        ? Math.min(detectedLimitMb, pteroMemMb)
+        : pteroMemMb
+      : detectedLimitMb;
+
+  if (effectiveLimitMb !== null && effectiveLimitMb > 0) {
+    const cgroupUsed = readCgroupCurrentUsageMb();
+    const usedMb =
+      cgroupUsed !== null
+        ? Math.min(effectiveLimitMb, cgroupUsed)
+        : Math.min(effectiveLimitMb, estimateContainerSelfUsedMb());
+    return {
+      totalMemMb: effectiveLimitMb,
+      freeMemMb: Math.max(0, effectiveLimitMb - usedMb),
+    };
   }
 
   return { totalMemMb: osTotalMb, freeMemMb: osFreeMb };
@@ -3090,21 +3135,35 @@ export function getHostInfo(): HostInfo {
 
 const globalForShutdown = globalThis as unknown as {
   __nodalExitCleanupRegistered?: boolean;
+  __cmntyGracefulShutdown?: (signal?: string) => void;
 };
+
+function terminateAllRunningProcesses(signal: NodeJS.Signals = 'SIGTERM'): void {
+  if (globalForPm.__nodalWatchdogTimer) {
+    clearInterval(globalForPm.__nodalWatchdogTimer);
+    globalForPm.__nodalWatchdogTimer = null;
+  }
+  const map = globalForPm.__nodalProcesses;
+  if (!map) return;
+  for (const state of map.values()) {
+    state.manualStop = true;
+    clearThrottleTimerAndResume(state);
+    if (state.installChild) {
+      killProcessTree(state.installChild, signal);
+    }
+    if (state.child) {
+      killProcessTree(state.child, signal);
+    }
+    cleanupNetMonitor(state);
+  }
+}
 
 if (!globalForShutdown.__nodalExitCleanupRegistered && typeof process !== 'undefined') {
   globalForShutdown.__nodalExitCleanupRegistered = true;
+  globalForShutdown.__cmntyGracefulShutdown = () => {
+    terminateAllRunningProcesses('SIGTERM');
+  };
   process.once('exit', () => {
-    const map = globalForPm.__nodalProcesses;
-    if (!map) return;
-    for (const state of map.values()) {
-      if (state.installChild) {
-        killProcessTree(state.installChild, 'SIGTERM');
-      }
-      if (state.child) {
-        killProcessTree(state.child, 'SIGTERM');
-      }
-      cleanupNetMonitor(state);
-    }
+    terminateAllRunningProcesses('SIGTERM');
   });
 }

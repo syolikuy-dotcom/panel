@@ -103,9 +103,10 @@ export async function POST(req: NextRequest) {
     parseSafeStartupCommand(startupCommand, runtime);
 
     const host = getHostInfo();
-    if (host.availableMemoryMb < 512) {
+    const minContainerFloor = host.totalMemoryMb > 0 && host.totalMemoryMb < 1024 ? 256 : 512;
+    if (host.availableMemoryMb < minContainerFloor) {
       return NextResponse.json(
-        { error: 'Sisa memori host sudah tidak mencukupi (minimal 512 MB tersedia).' },
+        { error: `Sisa memori host sudah tidak mencukupi (minimal ${minContainerFloor} MB tersedia).` },
         { status: 400 }
       );
     }

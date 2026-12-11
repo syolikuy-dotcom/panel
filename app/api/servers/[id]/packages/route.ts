@@ -115,8 +115,12 @@ function runPackageCommand(
     child.stderr.on('data', (chunk: Buffer) => {
       if (combined.length < 16_000) combined += chunk.toString('utf8');
     });
-    child.on('error', (err) => {
+    child.on('error', (err: NodeJS.ErrnoException) => {
       clearTimeout(timer);
+      if (err.code === 'ENOENT') {
+        reject(new Error(`Binary "${cmd}" tidak ditemukan di host/container ini.`));
+        return;
+      }
       reject(err);
     });
     child.on('close', (code) => {

@@ -367,6 +367,12 @@ export default function CreateServerModal({
                 </div>
               </div>
 
+              {runtime === 'python' && hostInfo && !hostInfo.pythonVersion && (
+                <div className="px-3 py-2 rounded-md border border-amber-500/30 bg-amber-500/10 text-[11px] text-amber-700 dark:text-amber-300 leading-relaxed">
+                  Runtime <span className="font-mono font-semibold">python3</span> tidak terdeteksi pada host/container ini (umum terjadi pada egg Node.js seperti Pterodactyl Node.js Egg). Gunakan runtime <span className="font-semibold">Node.js</span> agar server dapat dijalankan.
+                </div>
+              )}
+
               <div className="space-y-2">
                 <span className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                   Template Awal (Starter Blueprint)

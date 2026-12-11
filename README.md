@@ -135,11 +135,26 @@ Repositori ini mencakup `Dockerfile` produksi yang dikonfigurasi untuk `PORT` di
    - `ADMIN_USER`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` — akun administrator opsional yang telah dikonfigurasi sebelumnya
 4. Deploy. Railway mem-build image Docker dan mengikat ke `0.0.0.0:$PORT`.
 
+### Option 5: Pterodactyl Panel (Node.js Egg)
+
+`cmnty` dilengkapi entrypoint `index.js` & `server.js` agar bisa langsung dijalankan di container **Pterodactyl Node.js Egg** (Node.js `20` / `22` LTS, default `MAIN_FILE=index.js` atau `server.js`):
+
+1. Buat server baru di panel Pterodactyl menggunakan **Node.js Generic Egg** (disarankan Node.js `22`, RAM minimal `1024 MB` saat build pertama kali).
+2. Unggah file repository ke `/home/container` atau aktifkan **Git Auto-Pull** di egg.
+3. Pada **Startup** Pterodactyl, gunakan salah satu konfigurasi berikut:
+   - `Main File`: `index.js` (atau `server.js`)
+   - Atau command kustom: `npm start`
+4. Saat pertama kali menyala tanpa folder `.next`, `server.js` otomatis memasang dependensi jika belum ada, membangun bundle produksi Next.js (`next build`), membaca `SERVER_PORT` & `SERVER_MEMORY` dari Pterodactyl Wings, serta mengikat ke `0.0.0.0:$SERVER_PORT`.
+5. Catatan container:
+   - Data akun, database panel, dan file workspace tersimpan otomatis di `/home/container/data` (persisten antar restart).
+   - Jika menggunakan egg Node.js murni tanpa binary `python3`, jalankan child server bertipe **Node.js** (`node`, `npm`, `tsx`).
+   - Aktifkan `AUTO_BUILD=true` di Startup/Environment jika memakai Git Auto-Pull agar `.next` otomatis dibangun ulang setiap restart setelah pembaruan kode.
+
 ---
 
 ## Environment Variables
 
-Lihat [`.env`](.env) untuk opsi konfigurasi:
+Lihat [`.env.example`](.env.example) untuk opsi konfigurasi:
 
 | Variable | Required | Default | Description |
 | :--- | :---: | :--- | :--- |
@@ -147,8 +162,10 @@ Lihat [`.env`](.env) untuk opsi konfigurasi:
 | `ADMIN_USER` | Optional | `Admin` | Display name for an optional pre-configured administrator account (requires `ADMIN_EMAIL` & `ADMIN_PASSWORD`). |
 | `ADMIN_EMAIL` | Optional | — | Email address for the optional environment-configured administrator account. |
 | `ADMIN_PASSWORD` | Optional | — | Password (6–128 chars) for the optional environment-configured administrator account. |
-| `APP_URL` | Optional | `RAILWAY_PUBLIC_DOMAIN` or `http://localhost:3000` | Public origin URL used for metadata, `robots.txt`, and `sitemap.xml`. |
-| `PORT` | Optional | `3000` | HTTP port bound by the Next.js server. |
+| `APP_URL` | Optional | `RAILWAY_PUBLIC_DOMAIN`, `SERVER_IP:PORT`, or `http://localhost:3000` | Public origin URL used for metadata, `robots.txt`, and `sitemap.xml`. |
+| `HOST` | Optional | `0.0.0.0` | HTTP bind host address (`0.0.0.0` by default for Docker/Pterodactyl). |
+| `PORT` / `SERVER_PORT` | Optional | `3000` | HTTP port bound by the Next.js server (otomatis membaca `SERVER_PORT` di Pterodactyl). |
+| `AUTO_BUILD` | Optional | `false` | Rebuild `.next` automatically on boot when running `node index.js` / `node server.js` / `npm start`. |
 | `NODE_ENV` | Production | `production` | Runtime mode (`production` for deployments). |
 
 ---
@@ -196,9 +213,10 @@ Lihat [`.env`](.env) untuk opsi konfigurasi:
 │   ├── processes.ts                 # Child process lifecycle, metrics & stdin hooks
 │   ├── resource-limits.ts           # Host-bounded memory & CPU quota option generators
 │   └── security.ts                  # Path traversal guards & runtime command validators
-├── Dockerfile                       # Production image for Docker & Railway deployments
+├── index.js                         # Default Pterodactyl Node.js Egg entrypoint (delegates to server.js)
+├── server.js                        # Unified production server (.env loader, auto-build, SERVER_PORT, SIGTERM)
 ├── install.sh                       # Automated Ubuntu/Debian systemd installer
-└── .env                             # Environment variable configuration
+└── .env.example                     # Example environment variable configuration
 ```
 
 ---

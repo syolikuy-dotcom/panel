@@ -6,12 +6,13 @@ export interface ResourceOption {
 }
 
 export const MIN_MEMORY_MB = 512;
+export const MIN_CONTAINER_MEMORY_MB = 256;
 export const MIN_CPU_PERCENT = 10;
 export const MIN_PREFERRED_MEMORY_MB = 1024;
 export const MIN_PREFERRED_CPU_PERCENT = 50;
 
 export const MEMORY_PRESETS_MB = [
-  512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192, 16384,
+  256, 384, 512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192, 16384,
 ];
 
 export const CPU_PRESETS_PERCENT = [
@@ -40,7 +41,7 @@ export function getHostMaxMemoryMb(
   if (!host || !host.totalMemoryMb || host.totalMemoryMb <= 0) {
     return 1024;
   }
-  return Math.max(MIN_MEMORY_MB, Math.round(host.totalMemoryMb));
+  return Math.max(MIN_CONTAINER_MEMORY_MB, Math.round(host.totalMemoryMb));
 }
 
 export function getHostMaxCpuPercent(
@@ -57,7 +58,7 @@ export function getPerServerMaxMemoryMb(
 ): number {
   const totalMemoryMb = getHostMaxMemoryMb(host);
   if (totalMemoryMb < MIN_PREFERRED_MEMORY_MB) {
-    return Math.max(MIN_MEMORY_MB, Math.floor(totalMemoryMb / 128) * 128 || MIN_MEMORY_MB);
+    return Math.max(MIN_CONTAINER_MEMORY_MB, Math.floor(totalMemoryMb / 128) * 128 || MIN_CONTAINER_MEMORY_MB);
   }
   const fairShare = Math.floor((totalMemoryMb * 0.5) / 256) * 256;
   return Math.max(MIN_PREFERRED_MEMORY_MB, Math.min(4096, fairShare));
@@ -71,7 +72,10 @@ export function getPerServerMaxCpuPercent(
   return Math.max(MIN_PREFERRED_CPU_PERCENT, Math.min(100, fairShare));
 }
 
-export function getEffectiveMinMemoryMb(_effectiveMaxMem?: number): number {
+export function getEffectiveMinMemoryMb(effectiveMaxMem?: number): number {
+  if (typeof effectiveMaxMem === 'number' && effectiveMaxMem > 0 && effectiveMaxMem < MIN_MEMORY_MB) {
+    return MIN_CONTAINER_MEMORY_MB;
+  }
   return MIN_MEMORY_MB;
 }
 
@@ -110,15 +114,19 @@ export function getHostMemoryOptions(
   const maxAvail = getAvailableMemoryMb(host, currentServerMemoryMb);
   const perServerCap = getPerServerMaxMemoryMb(host);
   const effectiveMax = Math.min(maxAvail, perServerCap);
+  const minFloor =
+    (host?.totalMemoryMb && host.totalMemoryMb < MIN_PREFERRED_MEMORY_MB) || effectiveMax < MIN_MEMORY_MB
+      ? MIN_CONTAINER_MEMORY_MB
+      : MIN_MEMORY_MB;
   const values = new Set<number>();
 
   for (const preset of MEMORY_PRESETS_MB) {
-    if (preset <= effectiveMax) {
+    if (preset >= minFloor && preset <= effectiveMax) {
       values.add(preset);
     }
   }
 
-  if (currentServerMemoryMb >= MIN_MEMORY_MB) {
+  if (currentServerMemoryMb >= MIN_CONTAINER_MEMORY_MB) {
     values.add(currentServerMemoryMb);
   }
 
