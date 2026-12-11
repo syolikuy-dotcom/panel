@@ -1,6 +1,15 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import AdmZip from 'adm-zip';
+import {
+  MAX_SERVER_DISK_BYTES,
+  MAX_SINGLE_FILE_BYTES,
+  MAX_ZIP_ENTRIES,
+  MAX_ZIP_UNCOMPRESSED_BYTES,
+  getWorkspaceDiskUsageBytes,
+  scanContentForAbuse,
+} from './abuse-guard';
 import { getServerDirectory } from './db';
 import { isEditableTextFile } from './file-types';
 import { parseDotEnvContent, resolveSafePath } from './security';
@@ -14,6 +23,11 @@ function assertRealContainment(baseDir: string, targetPath: string): void {
       throw new Error('Symlink mengarah ke luar direktori server.');
     }
   }
+}
+
+function isProtectedSystemPath(relPath: string): boolean {
+  const normalized = relPath.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+  return normalized === '.cmnty_db' || normalized.startsWith('.cmnty_db/');
 }
 
 export function ensureServerDir(serverId: string): string {
@@ -187,7 +201,8 @@ export function listServerFiles(serverId: string, relDir = ''): FileEntry[] {
       entry.name === '.git' ||
       entry.name === '__pycache__' ||
       entry.name === '.venv' ||
-      entry.name === '.py_packages'
+      entry.name === '.py_packages' ||
+      entry.name === '.cmnty_db'
     ) {
       results.push({
         name: entry.name,
@@ -228,6 +243,9 @@ export function listServerFiles(serverId: string, relDir = ''): FileEntry[] {
 }
 
 export function readServerFile(serverId: string, relPath: string): { content: string; size: number } {
+  if (isProtectedSystemPath(relPath)) {
+    throw new Error('Direktori database sistem (.cmnty_db) dikelola melalui tab Databases.');
+  }
   const baseDir = ensureServerDir(serverId);
   const target = resolveSafePath(baseDir, relPath);
   assertRealContainment(baseDir, target);
@@ -260,29 +278,172 @@ export function readServerFile(serverId: string, relPath: string): { content: st
   };
 }
 
-export function writeServerFile(
+const UPLOAD_STAGING_ROOT = path.join(os.tmpdir(), 'cmnty-panel-uploads');
+const UPLOAD_ID_REGEX = /^[a-zA-Z0-9_-]{8,64}$/;
+let lastUploadPruneAt = 0;
+
+function pruneStaleUploadDirs(): void {
+  const now = Date.now();
+  if (now - lastUploadPruneAt < 60_000) return;
+  lastUploadPruneAt = now;
+  try {
+    if (!fs.existsSync(UPLOAD_STAGING_ROOT)) return;
+    for (const entry of fs.readdirSync(UPLOAD_STAGING_ROOT, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const full = path.join(UPLOAD_STAGING_ROOT, entry.name);
+      try {
+        const stat = fs.statSync(full);
+        if (now - stat.mtimeMs > 15 * 60_000) {
+          fs.rmSync(full, { recursive: true, force: true });
+        }
+      } catch {
+      }
+    }
+  } catch {
+  }
+}
+
+function getUploadStagingDir(serverId: string, uploadId: string): string {
+  if (!UPLOAD_ID_REGEX.test(uploadId)) {
+    throw new Error('ID unggahan tidak valid.');
+  }
+  const safeSrv = serverId.replace(/[^a-zA-Z0-9_-]/g, '_');
+  return path.join(UPLOAD_STAGING_ROOT, `${safeSrv}_${uploadId}`);
+}
+
+export function writeServerFileBuffer(
   serverId: string,
   relPath: string,
-  content: string,
-  encoding: 'utf8' | 'base64' = 'utf8'
+  fileBuffer: Buffer,
+  scanTextHint?: string
 ): void {
+  if (isProtectedSystemPath(relPath)) {
+    throw new Error('Direktori database sistem (.cmnty_db) dikelola melalui tab Databases.');
+  }
   const baseDir = ensureServerDir(serverId);
   const target = resolveSafePath(baseDir, relPath);
   assertRealContainment(baseDir, target);
+
+  if (fileBuffer.length > MAX_SINGLE_FILE_BYTES) {
+    throw new Error('Ukuran file melebihi batas maksimal 50 MB.');
+  }
+
+  let existingSize = 0;
+  try {
+    if (fs.existsSync(target) && fs.statSync(target).isFile()) {
+      existingSize = fs.statSync(target).size;
+    }
+  } catch {
+  }
+  const delta = Math.max(0, fileBuffer.length - existingSize);
+  if (delta > 0 && getWorkspaceDiskUsageBytes(baseDir) + delta > MAX_SERVER_DISK_BYTES) {
+    throw new Error(
+      `Kuota disk workspace server terlampaui (maksimal ${Math.round(MAX_SERVER_DISK_BYTES / (1024 * 1024))} MB).`
+    );
+  }
+
+  const textForScan =
+    scanTextHint !== undefined
+      ? scanTextHint
+      : fileBuffer.subarray(0, 512 * 1024).toString('utf8');
+  const abuseCheck = scanContentForAbuse(relPath, textForScan);
+  if (abuseCheck.blocked) {
+    throw new Error(abuseCheck.reason || 'Konten file diblokir oleh sistem anti-abuse.');
+  }
 
   const parent = path.dirname(target);
   if (!fs.existsSync(parent)) {
     fs.mkdirSync(parent, { recursive: true });
   }
   assertRealContainment(baseDir, parent);
-  if (encoding === 'base64') {
-    fs.writeFileSync(target, Buffer.from(content, 'base64'));
-  } else {
-    fs.writeFileSync(target, content, 'utf8');
+  fs.writeFileSync(target, fileBuffer);
+}
+
+export function writeServerFile(
+  serverId: string,
+  relPath: string,
+  content: string,
+  encoding: 'utf8' | 'base64' = 'utf8'
+): void {
+  const fileBuffer =
+    encoding === 'base64' ? Buffer.from(content, 'base64') : Buffer.from(content, 'utf8');
+  writeServerFileBuffer(
+    serverId,
+    relPath,
+    fileBuffer,
+    encoding === 'utf8' ? content : undefined
+  );
+}
+
+export function appendUploadChunk(
+  serverId: string,
+  uploadId: string,
+  chunkIndex: number,
+  totalChunks: number,
+  chunkBuffer: Buffer
+): void {
+  pruneStaleUploadDirs();
+  if (
+    !Number.isInteger(chunkIndex) ||
+    !Number.isInteger(totalChunks) ||
+    totalChunks < 1 ||
+    totalChunks > 512 ||
+    chunkIndex < 0 ||
+    chunkIndex >= totalChunks
+  ) {
+    throw new Error('Metadata potongan unggahan tidak valid.');
+  }
+  if (chunkBuffer.length > 1024 * 1024) {
+    throw new Error('Ukuran potongan unggahan melebihi batas (1 MB).');
+  }
+  const stagingDir = getUploadStagingDir(serverId, uploadId);
+  if (!fs.existsSync(stagingDir)) {
+    fs.mkdirSync(stagingDir, { recursive: true });
+  }
+  const partPath = path.join(stagingDir, `chunk-${String(chunkIndex).padStart(5, '0')}.part`);
+  fs.writeFileSync(partPath, chunkBuffer);
+}
+
+export function finalizeChunkedUpload(
+  serverId: string,
+  relPath: string,
+  uploadId: string,
+  totalChunks: number
+): number {
+  const stagingDir = getUploadStagingDir(serverId, uploadId);
+  try {
+    if (!Number.isInteger(totalChunks) || totalChunks < 1 || totalChunks > 512) {
+      throw new Error('Jumlah potongan unggahan tidak valid.');
+    }
+    const buffers: Buffer[] = [];
+    let totalBytes = 0;
+    for (let i = 0; i < totalChunks; i += 1) {
+      const partPath = path.join(stagingDir, `chunk-${String(i).padStart(5, '0')}.part`);
+      if (!fs.existsSync(partPath)) {
+        throw new Error(`Potongan unggahan ke-${i + 1} tidak ditemukan. Ulangi unggahan.`);
+      }
+      const chunk = fs.readFileSync(partPath);
+      totalBytes += chunk.length;
+      if (totalBytes > MAX_SINGLE_FILE_BYTES) {
+        throw new Error('Ukuran file melebihi batas maksimal 50 MB.');
+      }
+      buffers.push(chunk);
+    }
+    const fullBuffer = Buffer.concat(buffers, totalBytes);
+    writeServerFileBuffer(serverId, relPath, fullBuffer);
+    return fullBuffer.length;
+  } finally {
+    try {
+      fs.rmSync(stagingDir, { recursive: true, force: true });
+    } catch {
+    }
   }
 }
 
 export function createServerEntry(serverId: string, relPath: string, type: 'file' | 'directory'): void {
+  if (isProtectedSystemPath(relPath)) {
+    throw new Error('Direktori database sistem (.cmnty_db) dikelola melalui tab Databases.');
+  }
   const baseDir = ensureServerDir(serverId);
   const target = resolveSafePath(baseDir, relPath);
   assertRealContainment(baseDir, target);
@@ -307,6 +468,9 @@ export function deleteServerEntry(serverId: string, relPath: string): void {
   if (!relPath || relPath === '/' || relPath === '.') {
     throw new Error('Tidak dapat menghapus direktori root server.');
   }
+  if (isProtectedSystemPath(relPath)) {
+    throw new Error('Direktori database sistem (.cmnty_db) dikelola otomatis oleh tab Databases dan tidak dapat dihapus.');
+  }
   const target = resolveSafePath(baseDir, relPath);
   assertRealContainment(baseDir, target);
 
@@ -328,6 +492,9 @@ export function renameServerEntry(serverId: string, oldRelPath: string, newRelPa
     newRelPath === '.'
   ) {
     throw new Error('Path asal dan nama baru wajib diisi.');
+  }
+  if (isProtectedSystemPath(oldRelPath) || isProtectedSystemPath(newRelPath)) {
+    throw new Error('Direktori database sistem (.cmnty_db) tidak dapat diubah namanya.');
   }
   const oldTarget = resolveSafePath(baseDir, oldRelPath);
   const newTarget = resolveSafePath(baseDir, newRelPath);
@@ -352,6 +519,9 @@ export function renameServerEntry(serverId: string, oldRelPath: string, newRelPa
 }
 
 export function extractZipFile(serverId: string, relPath: string): void {
+  if (isProtectedSystemPath(relPath)) {
+    throw new Error('Direktori database sistem (.cmnty_db) tidak dapat dimodifikasi.');
+  }
   const baseDir = ensureServerDir(serverId);
   const target = resolveSafePath(baseDir, relPath);
   assertRealContainment(baseDir, target);
@@ -364,27 +534,90 @@ export function extractZipFile(serverId: string, relPath: string): void {
   const parentDir = path.dirname(target);
   const entries = zip.getEntries();
 
+  if (entries.length > MAX_ZIP_ENTRIES) {
+    throw new Error(`Arsip ZIP melebihi batas maksimal ${MAX_ZIP_ENTRIES} entri.`);
+  }
+
+  let totalUncompressedBytes = 0;
+  const currentDiskUsage = getWorkspaceDiskUsageBytes(baseDir);
+  const preparedEntries: {
+    destPath: string;
+    isDirectory: boolean;
+    data: Buffer | null;
+  }[] = [];
+
   for (const entry of entries) {
-    const entryName = entry.entryName.replace(/\\/g, '/');
+    const entryName = entry.entryName.replace(/\\/g, '/').replace(/^\/+/, '');
     if (!entryName || entryName === '.' || entryName === './') continue;
 
+    const unixMode = (entry.header.attr >>> 16) & 0o170000;
+    if (unixMode === 0o120000) {
+      throw new Error(`Arsip ZIP berisi symlink yang ditolak demi keamanan (${entryName}).`);
+    }
+
     const destPath = resolveSafePath(parentDir, entryName);
-    resolveSafePath(baseDir, path.relative(baseDir, destPath));
+    const relFromRoot = path.relative(baseDir, destPath).replace(/\\/g, '/');
+    resolveSafePath(baseDir, relFromRoot);
+    if (isProtectedSystemPath(relFromRoot)) {
+      throw new Error('Arsip ZIP tidak diizinkan menimpa direktori database sistem (.cmnty_db).');
+    }
     assertRealContainment(baseDir, destPath);
 
     if (entry.isDirectory) {
-      if (!fs.existsSync(destPath)) {
-        fs.mkdirSync(destPath, { recursive: true });
-      }
+      preparedEntries.push({ destPath, isDirectory: true, data: null });
       continue;
     }
 
-    const destParent = path.dirname(destPath);
+    const declaredSize = Math.max(0, Number(entry.header.size || 0));
+    const compressedSize = Math.max(1, Number(entry.header.compressedSize || 1));
+    if (declaredSize > MAX_SINGLE_FILE_BYTES) {
+      throw new Error(`Entri "${entryName}" melebihi batas ukuran 50 MB.`);
+    }
+    if (declaredSize > 5 * 1024 * 1024 && declaredSize / compressedSize > 120) {
+      throw new Error(`Terdeteksi rasio kompresi tidak wajar (potensi zip bomb) pada "${entryName}".`);
+    }
+
+    const data = entry.getData();
+    totalUncompressedBytes += data.length;
+    if (totalUncompressedBytes > MAX_ZIP_UNCOMPRESSED_BYTES) {
+      throw new Error(
+        `Total ukuran ekstrak arsip melebihi batas ${Math.round(MAX_ZIP_UNCOMPRESSED_BYTES / (1024 * 1024))} MB.`
+      );
+    }
+    if (currentDiskUsage + totalUncompressedBytes > MAX_SERVER_DISK_BYTES) {
+      throw new Error(
+        `Ekstraksi ZIP melebihi kuota disk server (${Math.round(MAX_SERVER_DISK_BYTES / (1024 * 1024))} MB).`
+      );
+    }
+
+    const scanResult = scanContentForAbuse(
+      relFromRoot,
+      data.subarray(0, 512 * 1024).toString('utf8')
+    );
+    if (scanResult.blocked) {
+      throw new Error(
+        `Arsip ditolak (${entryName}): ${scanResult.reason || 'terdeteksi skrip terlarang.'}`
+      );
+    }
+
+    preparedEntries.push({ destPath, isDirectory: false, data });
+  }
+
+  for (const item of preparedEntries) {
+    if (item.isDirectory) {
+      if (!fs.existsSync(item.destPath)) {
+        fs.mkdirSync(item.destPath, { recursive: true });
+      }
+      continue;
+    }
+    const destParent = path.dirname(item.destPath);
     if (!fs.existsSync(destParent)) {
       fs.mkdirSync(destParent, { recursive: true });
     }
     assertRealContainment(baseDir, destParent);
-    fs.writeFileSync(destPath, entry.getData());
+    if (item.data) {
+      fs.writeFileSync(item.destPath, item.data);
+    }
   }
 }
 
@@ -392,6 +625,9 @@ export function moveServerEntry(serverId: string, oldRelPath: string, newRelPath
   const baseDir = ensureServerDir(serverId);
   if (!oldRelPath || oldRelPath === '/' || oldRelPath === '.') {
     throw new Error('Tidak dapat memindahkan direktori root server.');
+  }
+  if (isProtectedSystemPath(oldRelPath) || isProtectedSystemPath(newRelPath)) {
+    throw new Error('Direktori database sistem (.cmnty_db) tidak dapat dipindahkan.');
   }
   const oldTarget = resolveSafePath(baseDir, oldRelPath);
   const newTarget = resolveSafePath(baseDir, newRelPath);
@@ -429,6 +665,9 @@ export function archiveServerEntries(
   );
   if (cleanPaths.length === 0) {
     throw new Error('Pilih minimal satu file atau folder untuk diarsipkan.');
+  }
+  if (cleanPaths.some((p) => isProtectedSystemPath(p))) {
+    throw new Error('Gunakan fitur Export pada tab Databases untuk mengekspor file database.');
   }
 
   const targetDir = resolveSafePath(baseDir, currentDir);
@@ -471,3 +710,161 @@ export function archiveServerEntries(
   zip.writeZip(outAbsPath);
   return outRelPath;
 }
+
+export function duplicateServerEntry(serverId: string, relPath: string): string {
+  const baseDir = ensureServerDir(serverId);
+  if (!relPath || relPath === '/' || relPath === '.') {
+    throw new Error('Tidak dapat menduplikasi direktori root.');
+  }
+  if (isProtectedSystemPath(relPath)) {
+    throw new Error('Direktori database sistem (.cmnty_db) tidak dapat diduplikasi.');
+  }
+  const source = resolveSafePath(baseDir, relPath);
+  assertRealContainment(baseDir, source);
+  if (!fs.existsSync(source)) {
+    throw new Error('File atau folder asal tidak ditemukan.');
+  }
+  const srcStat = fs.statSync(source);
+  const approxCopyBytes = srcStat.isDirectory() ? getWorkspaceDiskUsageBytes(source) : srcStat.size;
+  if (getWorkspaceDiskUsageBytes(baseDir) + approxCopyBytes > MAX_SERVER_DISK_BYTES) {
+    throw new Error(
+      `Duplikasi ditolak karena akan melampaui kuota disk workspace (${Math.round(MAX_SERVER_DISK_BYTES / (1024 * 1024))} MB).`
+    );
+  }
+
+  const parsed = path.parse(relPath);
+  const parentRel = parsed.dir;
+  let counter = 1;
+  let copyName = `${parsed.name}-copy${parsed.ext}`;
+  let destRel = parentRel ? `${parentRel}/${copyName}` : copyName;
+  let destAbs = resolveSafePath(baseDir, destRel);
+
+  while (fs.existsSync(destAbs)) {
+    counter += 1;
+    copyName = `${parsed.name}-copy-${counter}${parsed.ext}`;
+    destRel = parentRel ? `${parentRel}/${copyName}` : copyName;
+    destAbs = resolveSafePath(baseDir, destRel);
+  }
+
+  assertRealContainment(baseDir, destAbs);
+  fs.cpSync(source, destAbs, { recursive: true });
+  return destRel;
+}
+
+export function readServerFileRaw(
+  serverId: string,
+  relPath: string
+): { buffer: Buffer; filename: string } {
+  if (isProtectedSystemPath(relPath)) {
+    throw new Error('Gunakan fitur Export pada tab Databases untuk mengunduh file database.');
+  }
+  const baseDir = ensureServerDir(serverId);
+  const target = resolveSafePath(baseDir, relPath);
+  assertRealContainment(baseDir, target);
+
+  if (!fs.existsSync(target)) {
+    throw new Error('File tidak ditemukan.');
+  }
+  const stat = fs.statSync(target);
+  if (stat.isDirectory()) {
+    throw new Error('Gunakan fitur arsip (.zip) untuk mengunduh folder.');
+  }
+  if (stat.size > 50 * 1024 * 1024) {
+    throw new Error('Ukuran file melebihi batas unduhan (50 MB).');
+  }
+
+  return {
+    buffer: fs.readFileSync(target),
+    filename: path.basename(target),
+  };
+}
+
+const SEARCH_SKIP_DIRS = new Set([
+  'node_modules',
+  '.venv',
+  '.py_packages',
+  '.git',
+  '__pycache__',
+  '.cmnty_db',
+]);
+
+export function searchServerFiles(
+  serverId: string,
+  rawQuery: string,
+  maxResults = 60
+): FileEntry[] {
+  const query = rawQuery.trim().toLowerCase();
+  if (!query || query.length > 120) {
+    return [];
+  }
+
+  const baseDir = ensureServerDir(serverId);
+  const realBase = fs.realpathSync(baseDir);
+  const results: FileEntry[] = [];
+  const cap = Math.max(1, Math.min(200, maxResults));
+  let scannedEntries = 0;
+  const maxScanEntries = 6000;
+
+  function walk(currentRel: string, depth: number) {
+    if (depth > 10 || results.length >= cap || scannedEntries >= maxScanEntries) {
+      return;
+    }
+    const currentAbs = currentRel ? path.join(realBase, currentRel) : realBase;
+    let dirEntries: fs.Dirent[];
+    try {
+      dirEntries = fs.readdirSync(currentAbs, { withFileTypes: true });
+    } catch {
+      return;
+    }
+
+    for (const item of dirEntries) {
+      if (results.length >= cap || scannedEntries >= maxScanEntries) break;
+      scannedEntries += 1;
+
+      if (item.name === '.cmnty_db' || SEARCH_SKIP_DIRS.has(item.name)) continue;
+      if (item.isSymbolicLink()) continue;
+
+      const relPath = currentRel ? `${currentRel}/${item.name}` : item.name;
+      const absPath = path.join(realBase, relPath);
+
+      let stat: fs.Stats;
+      try {
+        const realItem = fs.realpathSync(absPath);
+        if (realItem !== realBase && !realItem.startsWith(realBase + path.sep)) {
+          continue;
+        }
+        stat = fs.statSync(absPath);
+      } catch {
+        continue;
+      }
+
+      const nameLower = item.name.toLowerCase();
+      const relLower = relPath.toLowerCase();
+      if (nameLower.includes(query) || relLower.includes(query)) {
+        results.push({
+          name: item.name,
+          path: relPath.replace(/\\/g, '/'),
+          type: stat.isDirectory() ? 'directory' : 'file',
+          size: stat.isDirectory() ? 0 : stat.size,
+          updatedAt: stat.mtime.toISOString(),
+        });
+      }
+
+      if (stat.isDirectory() && !SEARCH_SKIP_DIRS.has(item.name)) {
+        walk(relPath, depth + 1);
+      }
+    }
+  }
+
+  walk('', 0);
+
+  return results.sort((a, b) => {
+    if (a.type !== b.type) return a.type === 'directory' ? -1 : 1;
+    const aExact = a.name.toLowerCase() === query ? 0 : 1;
+    const bExact = b.name.toLowerCase() === query ? 0 : 1;
+    if (aExact !== bExact) return aExact - bExact;
+    return a.path.localeCompare(b.path);
+  });
+}
+
+

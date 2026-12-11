@@ -1,5 +1,21 @@
 import type { Metadata, Viewport } from 'next';
+import { JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
+import AppProviders from '@/components/providers';
 import './globals.css';
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-jakarta',
+  display: 'swap',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-jetbrains',
+  display: 'swap',
+});
 
 function resolveAppUrl(): string {
   const candidate =
@@ -102,13 +118,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="id" className="dark" suppressHydrationWarning>
+    <html
+      lang="id"
+      className={`dark ${plusJakarta.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
       <body
-        className="font-sans antialiased bg-white text-zinc-950 dark:bg-[#09090B] dark:text-zinc-100 selection:bg-zinc-900 selection:text-white dark:selection:bg-zinc-100 dark:selection:text-zinc-950"
+        className="font-sans antialiased bg-white text-zinc-950 dark:bg-[#09090B] dark:text-zinc-100 selection:bg-cyan-600/20 selection:text-cyan-950 dark:selection:bg-cyan-400/20 dark:selection:text-cyan-100"
         suppressHydrationWarning
       >
         <script type="application/ld+json">{JSON.stringify(structuredData)}</script>
-        {children}
+        <AppProviders>{children}</AppProviders>
       </body>
     </html>
   );

@@ -2,7 +2,15 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { NextRequest, NextResponse } from 'next/server';
-import type { PublicUser, UserRecord, UserRole } from './types';
+import type {
+  ApiKeyRecord,
+  ApiKeySummary,
+  ApplicationApiKeyRecord,
+  ApplicationApiKeySummary,
+  PublicUser,
+  UserRecord,
+  UserRole,
+} from './types';
 
 export const SESSION_COOKIE_NAME = 'nodal_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
@@ -62,6 +70,7 @@ export interface SessionPayload {
   email: string;
   name: string;
   role: UserRole;
+  tokenVersion?: number;
   exp: number;
 }
 
@@ -80,13 +89,16 @@ function base64UrlDecode(input: string): string {
   return Buffer.from(padded, 'base64').toString('utf8');
 }
 
-export function signSessionToken(user: Pick<UserRecord, 'id' | 'email' | 'name' | 'role'>): string {
+export function signSessionToken(
+  user: Pick<UserRecord, 'id' | 'email' | 'name' | 'role' | 'tokenVersion'>
+): string {
   const header = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
   const payload: SessionPayload = {
     userId: user.id,
     email: user.email,
     name: user.name,
     role: user.role,
+    tokenVersion: user.tokenVersion ?? 1,
     exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
   };
   const encodedPayload = base64UrlEncode(JSON.stringify(payload));
@@ -125,27 +137,97 @@ export function verifySessionToken(token: string): SessionPayload | null {
   }
 }
 
+export type ApiKeyPrefixKind = 'pltc' | 'plta' | 'cmnty';
+
+export function getApiKeyPrefixKind(token: string): ApiKeyPrefixKind | null {
+  if (token.startsWith('pltc_')) return 'pltc';
+  if (token.startsWith('plta_')) return 'plta';
+  if (token.startsWith('cmnty_')) return 'cmnty';
+  return null;
+}
+
+export function generateApiKeySecret(
+  prefixTag: 'pltc' | 'plta' = 'pltc'
+): { rawKey: string; prefix: string; keyHash: string } {
+  const prefix = `${prefixTag}_${crypto.randomBytes(4).toString('hex')}`;
+  const secretPart = crypto.randomBytes(20).toString('hex');
+  const rawKey = `${prefix}_${secretPart}`;
+  const keyHash = hashApiKeyToken(rawKey);
+  return { rawKey, prefix, keyHash };
+}
+
+export function hashApiKeyToken(rawKey: string): string {
+  return crypto.createHash('sha256').update(rawKey).digest('hex');
+}
+
+export function toApiKeySummary(record: ApiKeyRecord): ApiKeySummary {
+  const keyType: 'pltc' | 'cmnty' =
+    record.keyType || (record.prefix.startsWith('cmnty_') ? 'cmnty' : 'pltc');
+  return {
+    id: record.id,
+    name: record.name,
+    prefix: record.prefix,
+    keyType,
+    scopes: record.scopes,
+    lastUsedAt: record.lastUsedAt,
+    createdAt: record.createdAt,
+  };
+}
+
+export function toApplicationApiKeySummary(
+  record: ApplicationApiKeyRecord
+): ApplicationApiKeySummary {
+  return {
+    id: record.id,
+    createdByUserId: record.createdByUserId,
+    memo: record.memo,
+    prefix: record.prefix,
+    permissions: { ...record.permissions },
+    lastUsedAt: record.lastUsedAt,
+    createdAt: record.createdAt,
+  };
+}
+
 export function toPublicUser(user: UserRecord): PublicUser {
   return {
     id: user.id,
     name: user.name,
     email: user.email,
     role: user.role,
+    tokenVersion: user.tokenVersion ?? 1,
+    suspended: Boolean(user.suspended),
+    suspendedReason: user.suspendedReason ?? null,
+    suspendedAt: user.suspendedAt ?? null,
+    lastLoginAt: user.lastLoginAt,
     createdAt: user.createdAt,
   };
+}
+
+export function extractApiKeyFromRequest(req: NextRequest): string | null {
+  const authHeader = req.headers.get('authorization');
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return null;
+  }
+  const bearer = authHeader.slice(7).trim();
+  const kind = getApiKeyPrefixKind(bearer);
+  if (kind && bearer.length >= 24 && bearer.length <= 128) {
+    return bearer;
+  }
+  return null;
 }
 
 export function extractSessionFromRequest(req: NextRequest): SessionPayload | null {
   const authHeader = req.headers.get('authorization');
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const bearer = authHeader.slice(7).trim();
-    const verified = verifySessionToken(bearer);
-    if (verified) return verified;
+    if (!getApiKeyPrefixKind(bearer)) {
+      const verified = verifySessionToken(bearer);
+      if (verified) return verified;
+    }
   }
 
   const cookieToken = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   if (cookieToken) {
-
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method.toUpperCase())) {
       const origin = req.headers.get('origin');
       const rawHost = req.headers.get('x-forwarded-host') || req.headers.get('host');

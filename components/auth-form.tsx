@@ -1,10 +1,13 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { motion } from 'motion/react';
+import { Eye, EyeOff, Lock, Mail, Moon, Sun, User } from 'lucide-react';
 import { apiFetch, setAuthToken } from '@/lib/api';
-import { useThemeMode } from '@/lib/theme';
+import { saveThemeMode, useThemeMode } from '@/lib/theme';
+import { wrapTransportBody } from '@/lib/transport';
 import { showErrorAlert, showSuccessToast } from '@/lib/alerts';
 import type { PublicUser } from '@/lib/types';
 
@@ -21,9 +24,22 @@ function getSafeNextPath(): string {
       return nextParam;
     }
   } catch {
-
   }
   return '/';
+}
+
+function getPasswordStrength(pw: string): { score: number; label: string; colorClass: string } {
+  if (!pw) return { score: 0, label: '', colorClass: 'bg-zinc-200 dark:bg-zinc-800' };
+  let score = 0;
+  if (pw.length >= 6) score += 1;
+  if (pw.length >= 10) score += 1;
+  if (/[A-Z]/.test(pw) && /[0-9]/.test(pw)) score += 1;
+  if (/[^a-zA-Z0-9]/.test(pw)) score += 1;
+
+  if (score <= 1) return { score: 1, label: 'Lemah', colorClass: 'bg-red-500' };
+  if (score === 2) return { score: 2, label: 'Sedang', colorClass: 'bg-amber-500' };
+  if (score === 3) return { score: 3, label: 'Baik', colorClass: 'bg-cyan-500' };
+  return { score: 4, label: 'Kuat', colorClass: 'bg-emerald-500' };
 }
 
 export default function AuthScreen({
@@ -31,13 +47,16 @@ export default function AuthScreen({
   onAuthenticated,
 }: AuthScreenProps) {
   const router = useRouter();
-  useThemeMode();
+  const themeMode = useThemeMode();
 
   const mode = initialMode;
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  const strength = useMemo(() => getPasswordStrength(password), [password]);
 
   useEffect(() => {
     const safeNext = getSafeNextPath();
@@ -53,7 +72,6 @@ export default function AuthScreen({
           }
         }
       } catch {
-
       }
     }
     void checkExistingSession();
@@ -80,7 +98,7 @@ export default function AuthScreen({
 
       const data = await apiFetch<{ user: PublicUser; token: string }>(endpoint, {
         method: 'POST',
-        body: JSON.stringify(payload),
+        body: wrapTransportBody(payload),
       });
       setAuthToken(data.token);
       void showSuccessToast(
@@ -102,22 +120,40 @@ export default function AuthScreen({
     }
   }
 
+  const isDark = themeMode === 'dark' || themeMode === 'system';
+
   return (
-    <div className="min-h-screen bg-white dark:bg-[#09090B] text-zinc-950 dark:text-zinc-100 flex flex-col justify-between px-4 py-8">
-      <header className="max-w-sm w-full mx-auto pt-4 flex items-center justify-between">
-        <span className="text-sm font-semibold tracking-tight">cmnty</span>
-        <span className="text-xs font-mono text-zinc-500">node · python</span>
+    <div className="min-h-screen bg-white dark:bg-[#09090B] text-zinc-950 dark:text-zinc-100 flex flex-col justify-between px-4 py-6">
+      <header className="max-w-sm w-full mx-auto pt-2 flex items-center justify-between gap-4">
+        <span className="text-sm font-bold tracking-tight whitespace-nowrap">cmnty</span>
+        <div className="flex items-center gap-3 shrink-0">
+          <span className="text-xs font-mono text-zinc-500">Node.js · Python</span>
+          <button
+            type="button"
+            onClick={() => saveThemeMode(isDark ? 'light' : 'dark')}
+            aria-label="Ganti tema"
+            title="Ganti tema"
+            className="w-8 h-8 rounded-md border border-zinc-200 dark:border-zinc-800 flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors cursor-pointer"
+          >
+            {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+          </button>
+        </div>
       </header>
 
-      <main className="max-w-sm w-full mx-auto my-auto py-12">
-        <div className="mb-7">
-          <h1 className="text-xl font-semibold tracking-tight">
+      <motion.main
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+        className="max-w-sm w-full mx-auto my-auto py-10"
+      >
+        <div className="mb-6">
+          <h1 className="text-xl font-bold tracking-tight">
             {mode === 'login' ? 'Masuk ke panel' : 'Buat akun baru'}
           </h1>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
             {mode === 'login'
-              ? 'Masuk untuk mengelola instance, konsol, dan metrik server Anda.'
-              : 'Buat akun untuk mengelola deployment dan runtime server Anda.'}
+              ? 'Masuk untuk mengelola instance, konsol real-time, file, dan metrik server Anda.'
+              : 'Buat akun untuk mengelola deployment dan runtime server Anda. Akun pertama otomatis menjadi admin.'}
           </p>
         </div>
 
@@ -131,26 +167,38 @@ export default function AuthScreen({
             onClick={(e) => navigateAuthMode('/login', e)}
             role="tab"
             aria-selected={mode === 'login'}
-            className={`pb-2.5 text-xs font-medium border-b-2 -mb-px transition-colors whitespace-nowrap ${
+            className={`relative pb-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
               mode === 'login'
-                ? 'border-zinc-950 dark:border-zinc-100 text-zinc-950 dark:text-zinc-100'
-                : 'border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300'
+                ? 'text-zinc-950 dark:text-zinc-100'
+                : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300'
             }`}
           >
-            Masuk
+            <span>Masuk</span>
+            {mode === 'login' && (
+              <motion.span
+                layoutId="auth-mode-indicator"
+                className="absolute inset-x-0 -bottom-px h-0.5 bg-zinc-950 dark:bg-zinc-100"
+              />
+            )}
           </Link>
           <Link
             href="/register"
             onClick={(e) => navigateAuthMode('/register', e)}
             role="tab"
             aria-selected={mode === 'register'}
-            className={`pb-2.5 text-xs font-medium border-b-2 -mb-px transition-colors whitespace-nowrap ${
+            className={`relative pb-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
               mode === 'register'
-                ? 'border-zinc-950 dark:border-zinc-100 text-zinc-950 dark:text-zinc-100'
-                : 'border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300'
+                ? 'text-zinc-950 dark:text-zinc-100'
+                : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300'
             }`}
           >
-            Daftar Akun
+            <span>Daftar Akun</span>
+            {mode === 'register' && (
+              <motion.span
+                layoutId="auth-mode-indicator"
+                className="absolute inset-x-0 -bottom-px h-0.5 bg-zinc-950 dark:bg-zinc-100"
+              />
+            )}
           </Link>
         </div>
 
@@ -163,16 +211,19 @@ export default function AuthScreen({
               >
                 Nama Lengkap
               </label>
-              <input
-                id="auth-name"
-                type="text"
-                required
-                minLength={2}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Masukkan nama lengkap"
-                className="w-full h-9 px-3 rounded-md bg-transparent border border-zinc-300 dark:border-zinc-800 text-sm focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-400"
-              />
+              <div className="relative">
+                <User className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="auth-name"
+                  type="text"
+                  required
+                  minLength={2}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Masukkan nama lengkap"
+                  className="w-full h-9 pl-9 pr-3 rounded-md bg-transparent border border-zinc-300 dark:border-zinc-800 text-sm focus:outline-none focus:border-cyan-600 dark:focus:border-cyan-500"
+                />
+              </div>
             </div>
           )}
 
@@ -183,15 +234,18 @@ export default function AuthScreen({
             >
               Email
             </label>
-            <input
-              id="auth-email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="nama@domain.com"
-              className="w-full h-9 px-3 rounded-md bg-transparent border border-zinc-300 dark:border-zinc-800 text-sm focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-400"
-            />
+            <div className="relative">
+              <Mail className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                id="auth-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="nama@domain.com"
+                className="w-full h-9 pl-9 pr-3 rounded-md bg-transparent border border-zinc-300 dark:border-zinc-800 text-sm focus:outline-none focus:border-cyan-600 dark:focus:border-cyan-500"
+              />
+            </div>
           </div>
 
           <div className="space-y-1.5">
@@ -201,16 +255,46 @@ export default function AuthScreen({
             >
               Password
             </label>
-            <input
-              id="auth-password"
-              type="password"
-              required
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimal 6 karakter"
-              className="w-full h-9 px-3 rounded-md bg-transparent border border-zinc-300 dark:border-zinc-800 text-sm focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-400"
-            />
+            <div className="relative">
+              <Lock className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                id="auth-password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Minimal 6 karakter"
+                className="w-full h-9 pl-9 pr-9 rounded-md bg-transparent border border-zinc-300 dark:border-zinc-800 text-sm focus:outline-none focus:border-cyan-600 dark:focus:border-cyan-500"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                className="w-7 h-7 rounded flex items-center justify-center text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 absolute right-1 top-1/2 -translate-y-1/2 cursor-pointer"
+              >
+                {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              </button>
+            </div>
+
+            {mode === 'register' && password.length > 0 && (
+              <div className="space-y-1 pt-1">
+                <div className="grid grid-cols-4 gap-1">
+                  {[1, 2, 3, 4].map((step) => (
+                    <div
+                      key={step}
+                      className={`h-1 rounded-full transition-colors ${
+                        strength.score >= step ? strength.colorClass : 'bg-zinc-200 dark:bg-zinc-800'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <div className="text-[11px] text-zinc-500 flex items-center justify-between">
+                  <span>Kekuatan password</span>
+                  <span className="font-medium">{strength.label}</span>
+                </div>
+              </div>
+            )}
           </div>
 
           <button
@@ -225,10 +309,11 @@ export default function AuthScreen({
               : 'Buat Akun'}
           </button>
         </form>
-      </main>
+      </motion.main>
 
-      <footer className="max-w-sm w-full mx-auto pb-2 text-[11px] text-zinc-500 font-mono">
-        Self-hosted Server
+      <footer className="max-w-sm w-full mx-auto pb-2 text-[11px] text-zinc-500 flex items-center justify-between">
+        <span>Self-hosted Server Panel</span>
+        <span className="font-mono">cmnty</span>
       </footer>
     </div>
   );

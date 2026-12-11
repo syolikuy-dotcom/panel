@@ -1,6 +1,7 @@
 'use client';
 
 import Swal from 'sweetalert2';
+import { toast } from 'sonner';
 
 function isDarkTheme(): boolean {
   if (typeof document === 'undefined') return true;
@@ -10,83 +11,25 @@ function isDarkTheme(): boolean {
 function getBaseColors() {
   const dark = isDarkTheme();
   return {
-    background: dark ? '#141920' : '#ffffff',
+    background: dark ? '#111114' : '#ffffff',
     color: dark ? '#f4f4f5' : '#09090b',
-    toastBackground: dark ? '#1b222c' : '#ffffff',
   };
 }
 
-function isModalOpen(): boolean {
-  if (!Swal.isVisible()) return false;
-  const popup = Swal.getPopup();
-  return Boolean(popup && !popup.classList.contains('cmnty-swal-toast'));
-}
-
 export async function showSuccessToast(title: string, text?: string): Promise<void> {
-  if (isModalOpen()) return;
-  const colors = getBaseColors();
-  await Swal.fire({
-    toast: true,
-    position: 'top-end',
-    icon: 'success',
-    title,
-    text,
-    showConfirmButton: false,
-    timer: 2600,
-    timerProgressBar: true,
-    background: colors.toastBackground,
-    color: colors.color,
-    customClass: {
-      popup: 'cmnty-swal-toast',
-      title: 'cmnty-swal-title',
-      htmlContainer: 'cmnty-swal-html',
-    },
-  });
+  toast.success(title, text ? { description: text } : undefined);
 }
 
 export async function showInfoToast(title: string, text?: string): Promise<void> {
-  if (isModalOpen()) return;
-  const colors = getBaseColors();
-  await Swal.fire({
-    toast: true,
-    position: 'top-end',
-    icon: 'info',
-    title,
-    text,
-    showConfirmButton: false,
-    timer: 2400,
-    timerProgressBar: true,
-    background: colors.toastBackground,
-    color: colors.color,
-    customClass: {
-      popup: 'cmnty-swal-toast',
-      title: 'cmnty-swal-title',
-      htmlContainer: 'cmnty-swal-html',
-    },
-  });
+  toast.info(title, text ? { description: text } : undefined);
+}
+
+export async function showWarningToast(title: string, text?: string): Promise<void> {
+  toast.warning(title, text ? { description: text } : undefined);
 }
 
 export async function showErrorToast(title: string, text?: string): Promise<void> {
-  if (isModalOpen()) return;
-  const colors = getBaseColors();
-  await Swal.fire({
-    toast: true,
-    position: 'top-end',
-    icon: 'error',
-    title,
-    text,
-    showConfirmButton: false,
-    showCloseButton: false,
-    timer: 3200,
-    timerProgressBar: true,
-    background: colors.toastBackground,
-    color: colors.color,
-    customClass: {
-      popup: 'cmnty-swal-toast',
-      title: 'cmnty-swal-title',
-      htmlContainer: 'cmnty-swal-html',
-    },
-  });
+  toast.error(title, text ? { description: text } : undefined);
 }
 
 export async function showErrorAlert(title: string, text?: string): Promise<void> {
@@ -143,7 +86,7 @@ export async function showConfirmDialog(options: {
     confirmButtonText: options.confirmText || 'Konfirmasi',
     cancelButtonText: options.cancelText || 'Batal',
     confirmButtonColor: options.destructive ? '#dc2626' : '#0891b2',
-    cancelButtonColor: isDarkTheme() ? '#344050' : '#71717a',
+    cancelButtonColor: isDarkTheme() ? '#27272a' : '#71717a',
     reverseButtons: true,
     heightAuto: false,
     background: colors.background,

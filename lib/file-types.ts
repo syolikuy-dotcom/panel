@@ -178,3 +178,26 @@ export function isEditableTextFile(filename: string): boolean {
   const ext = baseName.slice(idx);
   return !NON_EDITABLE_BINARY_EXTENSIONS.has(ext);
 }
+
+const PREVIEWABLE_IMAGE_MIME_TYPES: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.bmp': 'image/bmp',
+  '.ico': 'image/x-icon',
+};
+
+export function getImageMimeType(filename: string): string | null {
+  const baseName = filename.split('/').pop()?.toLowerCase().trim() ?? '';
+  const idx = baseName.lastIndexOf('.');
+  if (idx <= 0) return null;
+  const ext = baseName.slice(idx);
+  return PREVIEWABLE_IMAGE_MIME_TYPES[ext] ?? null;
+}
+
+export function isPreviewableImageFile(filename: string): boolean {
+  return getImageMimeType(filename) !== null;
+}
+

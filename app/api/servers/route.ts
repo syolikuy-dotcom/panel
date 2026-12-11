@@ -1,12 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   createServerRecord,
+  getEffectiveServerAccess,
   getUserById,
   listAllServers,
   listServersForUser,
+  recordAuditLog,
 } from '@/lib/db';
 import { getHostInfo, getServerMetrics } from '@/lib/processes';
 import { requireAuth } from '@/lib/guards';
+import { ALL_SERVER_PERMISSIONS } from '@/lib/permissions';
+import { getClientIp } from '@/lib/rate-limit';
+import { ensureSchedulerStarted } from '@/lib/scheduler';
+import { unwrapTransportBody } from '@/lib/transport';
 import {
   allocateNextPort,
   parseSafeStartupCommand,
@@ -24,27 +30,35 @@ import {
 import type { ServerRuntime, ServerWithMetrics } from '@/lib/types';
 
 export async function GET(req: NextRequest) {
-  const auth = requireAuth(req);
+  const auth = requireAuth(req, 'servers:read');
   if (auth.error) return auth.error;
 
+  ensureSchedulerStarted();
+
   const servers = listServersForUser(auth.user.id, auth.user.role);
-  const enriched: ServerWithMetrics[] = servers.map((srv) => ({
-    ...srv,
-    metrics: getServerMetrics(srv.id),
-  }));
+  const enriched: ServerWithMetrics[] = servers.map((srv) => {
+    const effective = getEffectiveServerAccess(auth.user, srv);
+    const owner = getUserById(srv.ownerId);
+    return {
+      ...srv,
+      metrics: getServerMetrics(srv.id),
+      accessRole: effective.accessRole,
+      permissions: effective.permissions,
+      ownerName: owner?.name,
+    };
+  });
 
   return NextResponse.json({ servers: enriched });
 }
 
 export async function POST(req: NextRequest) {
-  const auth = requireAuth(req);
+  const auth = requireAuth(req, 'servers:write');
   if (auth.error) return auth.error;
 
+  ensureSchedulerStarted();
+
   try {
-    const body = (await req.json()) as Record<string, unknown>;
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      return NextResponse.json({ error: 'Payload tidak valid.' }, { status: 400 });
-    }
+    const body = unwrapTransportBody(await req.json());
 
     let targetOwnerId = auth.user.id;
     if (body.ownerId !== undefined && body.ownerId !== null && body.ownerId !== '') {
@@ -63,6 +77,12 @@ export async function POST(req: NextRequest) {
         if (!ownerRecord) {
           return NextResponse.json(
             { error: 'User pemilik server tidak ditemukan.' },
+            { status: 400 }
+          );
+        }
+        if (ownerRecord.suspended) {
+          return NextResponse.json(
+            { error: 'Tidak dapat membuat server untuk akun yang sedang disuspend.' },
             { status: 400 }
           );
         }
@@ -165,8 +185,30 @@ export async function POST(req: NextRequest) {
       autoRestart: Boolean(body.autoRestart),
     });
 
+    await recordAuditLog({
+      serverId: server.id,
+      serverName: server.name,
+      actorId: auth.user.id,
+      actorEmail: auth.user.email,
+      actorName: auth.user.name,
+      category: 'settings',
+      action: 'server.create',
+      detail: `Membuat server ${runtime} pada port :${port} (${memoryLimitMb} MB RAM, ${cpuLimitPercent}% CPU)`,
+      ip: getClientIp(req),
+    });
+
+    const owner = getUserById(targetOwnerId);
+
     return NextResponse.json(
-      { server: { ...server, metrics: getServerMetrics(server.id) } },
+      {
+        server: {
+          ...server,
+          metrics: getServerMetrics(server.id),
+          accessRole: targetOwnerId === auth.user.id ? 'owner' : 'admin',
+          permissions: [...ALL_SERVER_PERMISSIONS],
+          ownerName: owner?.name,
+        },
+      },
       { status: 201 }
     );
   } catch (err) {

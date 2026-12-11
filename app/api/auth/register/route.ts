@@ -1,11 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { attachSessionCookie, hashPassword, signSessionToken, toPublicUser } from '@/lib/auth';
-import { createUser } from '@/lib/db';
+import { createUser, recordAuditLog } from '@/lib/db';
+import { checkRateLimit, getClientIp, recordRateLimitAttempt } from '@/lib/rate-limit';
 import { validateEmail } from '@/lib/security';
+import { unwrapTransportBody } from '@/lib/transport';
+
+const REGISTER_WINDOW_MS = 15 * 60 * 1000;
+const REGISTER_BLOCK_MS = 10 * 60 * 1000;
+const MAX_REGISTER_ATTEMPTS = 8;
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  const ipKey = `register:ip:${ip}`;
+  const limit = checkRateLimit(ipKey, MAX_REGISTER_ATTEMPTS, REGISTER_WINDOW_MS);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      {
+        error: `Terlalu banyak pendaftaran dari jaringan ini. Coba lagi dalam ${limit.retryAfterSeconds} detik.`,
+      },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+    );
+  }
+
   try {
-    const body = (await req.json()) as Record<string, unknown>;
+    const body = unwrapTransportBody(await req.json());
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return NextResponse.json({ error: 'Payload tidak valid.' }, { status: 400 });
     }
@@ -27,14 +45,35 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    recordRateLimitAttempt(
+      ipKey,
+      'register',
+      MAX_REGISTER_ATTEMPTS,
+      REGISTER_WINDOW_MS,
+      REGISTER_BLOCK_MS
+    );
+
     const passwordHash = hashPassword(password);
     const user = await createUser({ name, email, passwordHash });
     const token = signSessionToken(user);
 
-    const res = NextResponse.json({
-      user: toPublicUser(user),
-      token,
-    }, { status: 201 });
+    await recordAuditLog({
+      actorId: user.id,
+      actorEmail: user.email,
+      actorName: user.name,
+      category: 'auth',
+      action: 'auth.register',
+      detail: `Mendaftarkan akun baru (${user.role})`,
+      ip,
+    });
+
+    const res = NextResponse.json(
+      {
+        user: toPublicUser(user),
+        token,
+      },
+      { status: 201 }
+    );
     attachSessionCookie(res, token, req);
     return res;
   } catch (err) {

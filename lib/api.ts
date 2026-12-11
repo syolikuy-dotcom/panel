@@ -52,10 +52,20 @@ export async function apiFetch<T>(
     : { error: await res.text() };
 
   if (!res.ok) {
-    throw new ApiError(
-      (data as { error?: string }).error || `HTTP ${res.status}`,
-      res.status
-    );
+    let message = (data as { error?: string }).error || `HTTP ${res.status}`;
+    if (
+      typeof message === 'string' &&
+      (/^\s*<(?:!doctype|html)/i.test(message) || message.includes('<body>'))
+    ) {
+      if (res.status === 403) {
+        message = 'Permintaan ditolak oleh proxy keamanan atau akses tidak diizinkan (HTTP 403).';
+      } else if (res.status === 413) {
+        message = 'Ukuran permintaan terlalu besar untuk diproses server (HTTP 413).';
+      } else {
+        message = `Server atau proxy mengembalikan error HTTP ${res.status}.`;
+      }
+    }
+    throw new ApiError(message, res.status);
   }
 
   return data as T;

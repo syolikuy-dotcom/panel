@@ -1,4 +1,9 @@
 import path from 'node:path';
+import {
+  SAFE_NPX_RUNNERS,
+  checkBlockedPackageName,
+  scanContentForAbuse,
+} from './abuse-guard';
 import type { ServerRuntime } from './types';
 
 const NODE_ALLOWED_BINARIES = new Set(['node', 'npm', 'npx', 'tsx', 'ts-node', 'nodemon']);
@@ -79,6 +84,10 @@ export function parseSafeStartupCommand(command: string, expectedRuntime?: Serve
   }
   if (FORBIDDEN_SHELL_TOKENS.test(trimmed)) {
     throw new Error('Perintah startup tidak boleh mengandung operator shell (;&|`$><).');
+  }
+  const abuseCheck = scanContentForAbuse('startup.sh', trimmed);
+  if (abuseCheck.blocked) {
+    throw new Error(abuseCheck.reason || 'Perintah startup diblokir oleh sistem anti-abuse.');
   }
 
   const tokens: string[] = [];
@@ -179,6 +188,12 @@ export function parseSafeStartupCommand(command: string, expectedRuntime?: Serve
   }
 
   if (executable === 'npx') {
+    for (const arg of args) {
+      const flagName = arg.split('=')[0];
+      if (flagName === '-y' || flagName === '--yes' || flagName === '-p' || flagName === '--package') {
+        throw new Error(`Flag "${flagName}" tidak diizinkan pada npx demi keamanan host.`);
+      }
+    }
     const positionalArgs = args.filter((a) => !a.startsWith('-'));
     if (positionalArgs.length === 0) {
       throw new Error('Sertakan tool/script untuk npx (mis. npx tsx src/index.ts).');
@@ -186,6 +201,16 @@ export function parseSafeStartupCommand(command: string, expectedRuntime?: Serve
     const runnerTool = positionalArgs[0];
     if (!/^[a-zA-Z0-9@._/-]+$/.test(runnerTool)) {
       throw new Error('Nama tool npx tidak valid.');
+    }
+    const pkgCheck = checkBlockedPackageName(runnerTool, 'nodejs');
+    if (pkgCheck.blocked) {
+      throw new Error(pkgCheck.reason || `Tool npx "${runnerTool}" diblokir.`);
+    }
+    const baseTool = runnerTool.split('@')[0].toLowerCase();
+    if (!SAFE_NPX_RUNNERS.has(baseTool)) {
+      throw new Error(
+        `Tool npx "${runnerTool}" tidak ada dalam daftar runner yang diizinkan (${Array.from(SAFE_NPX_RUNNERS).join(', ')}).`
+      );
     }
     const maybeFile = positionalArgs.slice(1).find((a) => /\.(m|c)?(j|t)sx?$/i.test(a)) || null;
     return { executable, args, scriptArg: maybeFile, pythonModule: null, npmScriptName: null };
@@ -255,6 +280,28 @@ export function isValidEnvKey(key: string): boolean {
   return /^[A-Z_][A-Z0-9_]*$/.test(key);
 }
 
+const BLOCKED_DOTENV_KEYS = new Set([
+  'PATH',
+  'HOME',
+  'LD_PRELOAD',
+  'LD_LIBRARY_PATH',
+  'PYTHONPATH',
+  'PYTHONSTARTUP',
+  'PYTHONHOME',
+  'PYTHONEXECUTABLE',
+  'NODE_OPTIONS',
+  'NODE_EXTRA_CA_CERTS',
+  'UV_THREADPOOL_SIZE',
+  'OMP_NUM_THREADS',
+  'OPENBLAS_NUM_THREADS',
+  'MKL_NUM_THREADS',
+  'GOMAXPROCS',
+  'CMNTY_NET_SOCK',
+  'CMNTY_SERVER_ID',
+  'CMNTY_DB_DIR',
+  'CMNTY_ABUSE_GUARD',
+]);
+
 export function parseDotEnvContent(content: string): Record<string, string> {
   const result: Record<string, string> = {};
   const lines = (content || '').replace(/\r\n/g, '\n').split('\n');
@@ -265,7 +312,7 @@ export function parseDotEnvContent(content: string): Record<string, string> {
     if (eqIndex <= 0) continue;
     const key = trimmed.slice(0, eqIndex).trim();
     if (!isValidEnvKey(key)) continue;
-    if (key === 'PATH' || key === 'HOME' || key === 'LD_PRELOAD' || key === 'LD_LIBRARY_PATH' || key === 'PYTHONPATH') {
+    if (BLOCKED_DOTENV_KEYS.has(key)) {
       continue;
     }
     let val = trimmed.slice(eqIndex + 1).trim();

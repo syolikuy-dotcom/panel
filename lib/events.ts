@@ -36,3 +36,24 @@ export function subscribeFilesChanged(listener: (serverId: string) => void): () 
     bus.off('files:changed', listener);
   };
 }
+
+export interface DomainChangeDetail {
+  scope: 'server' | 'security' | 'admin';
+  serverId?: string;
+  domain: string;
+}
+
+export function emitDomainChanged(detail: DomainChangeDetail): void {
+  getRealtimeBus().emit('domain:changed', detail);
+}
+
+export function subscribeDomainChanged(
+  listener: (detail: DomainChangeDetail) => void
+): () => void {
+  const bus = getRealtimeBus();
+  bus.on('domain:changed', listener);
+  return () => {
+    bus.off('domain:changed', listener);
+  };
+}
+

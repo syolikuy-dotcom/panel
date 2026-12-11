@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   Activity,
   Cpu,
@@ -9,8 +10,25 @@ import {
   Server,
   Terminal,
 } from 'lucide-react';
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { usePanel } from './panel-shell';
 import { HostRouteSkeleton } from './skeletons';
+import { getStatusDisplayLabel } from '@/lib/console-state';
+import type { HostInfo } from '@/lib/types';
+
+interface HostSample {
+  idx: number;
+  time: string;
+  cpu: number;
+  ram: number;
+}
 
 function formatHostUptime(totalSec: number): string {
   if (totalSec <= 0) return '0m';
@@ -31,13 +49,70 @@ function safeNum(value: unknown, fallback = 0): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
+function formatClockLabel(): string {
+  return new Date().toLocaleTimeString('id-ID', {
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+}
+
+function buildSample(idx: number, info: HostInfo): HostSample {
+  return {
+    idx,
+    time: formatClockLabel(),
+    cpu: Number(Math.max(0, Math.min(100, safeNum(info.hostCpuPercent))).toFixed(1)),
+    ram: clampPct(info.usedMemoryMb, info.totalMemoryMb),
+  };
+}
+
+function useChartWidth(ref: React.RefObject<HTMLDivElement | null>, fallback = 520): number {
+  const [width, setWidth] = useState(fallback);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+
+    const measure = () => {
+      const w = Math.floor(el.getBoundingClientRect().width);
+      if (w > 60) {
+        setWidth((prev) => (prev === w ? prev : w));
+      }
+    };
+
+    measure();
+    if (typeof ResizeObserver !== 'undefined') {
+      const obs = new ResizeObserver(measure);
+      obs.observe(el);
+      return () => obs.disconnect();
+    }
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [ref]);
+
+  return width;
+}
+
 export default function HostResourcesView() {
-  const { hostInfo, loadingData, lastHostSnapshotAt, refreshHostInfo } = usePanel();
+  const { hostInfo, servers, loadingData, lastHostSnapshotAt, refreshHostInfo } = usePanel();
   const lastSnapshotRef = useRef(lastHostSnapshotAt);
+  const hostInfoRef = useRef(hostInfo);
+  const sampleIdxRef = useRef(1);
+  const chartWrapRef = useRef<HTMLDivElement>(null);
+  const chartWidth = useChartWidth(chartWrapRef);
+
+  const [history, setHistory] = useState<HostSample[]>(() =>
+    hostInfo ? [buildSample(0, hostInfo)] : []
+  );
 
   useEffect(() => {
     lastSnapshotRef.current = lastHostSnapshotAt;
   }, [lastHostSnapshotAt]);
+
+  useEffect(() => {
+    hostInfoRef.current = hostInfo;
+  }, [hostInfo]);
 
   useEffect(() => {
     if (Date.now() - lastSnapshotRef.current >= 2500) {
@@ -47,9 +122,37 @@ export default function HostResourcesView() {
       if (Date.now() - lastSnapshotRef.current >= 3000) {
         void refreshHostInfo();
       }
+      const current = hostInfoRef.current;
+      if (current) {
+        const nextIdx = sampleIdxRef.current;
+        sampleIdxRef.current += 1;
+        setHistory((prev) => [...prev.slice(-29), buildSample(nextIdx, current)]);
+      }
     }, 3000);
     return () => clearInterval(timer);
   }, [refreshHostInfo]);
+
+  const chartData = useMemo(() => {
+    if (history.length === 0 && hostInfo) {
+      const s = buildSample(0, hostInfo);
+      return [s, { ...s, idx: 1 }];
+    }
+    if (history.length === 1) {
+      return [history[0], { ...history[0], idx: history[0].idx + 1 }];
+    }
+    return history;
+  }, [history, hostInfo]);
+
+  const sortedServers = useMemo(
+    () =>
+      [...servers].sort(
+        (a, b) =>
+          safeNum(b.metrics.memoryMb) - safeNum(a.metrics.memoryMb) ||
+          safeNum(b.metrics.cpuPercent) - safeNum(a.metrics.cpuPercent) ||
+          a.name.localeCompare(b.name)
+      ),
+    [servers]
+  );
 
   if (loadingData && !hostInfo) {
     return <HostRouteSkeleton />;
@@ -303,6 +406,173 @@ export default function HostResourcesView() {
             </div>
           </div>
         </div>
+      </section>
+
+      {/* Live Host Telemetry Chart */}
+      <section className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg p-3.5 sm:p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-zinc-200 dark:border-zinc-800">
+          <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800 dark:text-zinc-200 uppercase tracking-wider">
+            <Activity className="w-4 h-4 text-zinc-500 shrink-0" />
+            <span>Telemetri Host Real-Time</span>
+          </div>
+          <div className="flex items-center gap-3 text-[11px] font-mono tabular-nums">
+            <span className="text-cyan-600 dark:text-cyan-400">
+              CPU {hostInfo ? `${safeNum(hostInfo.hostCpuPercent).toFixed(1)}%` : '0%'}
+            </span>
+            <span className="text-amber-600 dark:text-amber-400">
+              RAM {memPct}%
+            </span>
+          </div>
+        </div>
+
+        <div ref={chartWrapRef} className="h-[190px] w-full min-w-0 overflow-hidden select-none">
+          <AreaChart
+            width={chartWidth}
+            height={190}
+            data={chartData}
+            accessibilityLayer={false}
+            margin={{ top: 10, right: 8, left: -12, bottom: 4 }}
+          >
+            <defs>
+              <linearGradient id="hostCpuGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#06b6d4" stopOpacity={0.32} />
+                <stop offset="100%" stopColor="#06b6d4" stopOpacity={0.02} />
+              </linearGradient>
+              <linearGradient id="hostRamGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#eab308" stopOpacity={0.28} />
+                <stop offset="100%" stopColor="#eab308" stopOpacity={0.02} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid
+              stroke="currentColor"
+              className="text-zinc-200 dark:text-zinc-800"
+              strokeDasharray="3 3"
+              vertical={false}
+            />
+            <XAxis dataKey="time" hide />
+            <YAxis
+              domain={[0, 100]}
+              ticks={[0, 50, 100]}
+              axisLine={false}
+              tickLine={false}
+              width={44}
+              tick={{ fill: '#71717a', fontSize: 11 }}
+              tickFormatter={(v) => `${v}%`}
+            />
+            <Tooltip
+              contentStyle={{
+                backgroundColor: '#111318',
+                border: '1px solid #27272a',
+                borderRadius: '6px',
+                fontSize: '11px',
+                color: '#e4e4e7',
+              }}
+              formatter={(value, name) => [
+                `${Number(value ?? 0).toFixed(1)}%`,
+                name === 'cpu' ? 'CPU Host' : 'RAM Host',
+              ]}
+            />
+            <Area
+              type="monotone"
+              dataKey="cpu"
+              stroke="#06b6d4"
+              strokeWidth={2}
+              dot={false}
+              activeDot={{ r: 3, fill: '#06b6d4' }}
+              fill="url(#hostCpuGrad)"
+              isAnimationActive={false}
+            />
+            <Area
+              type="monotone"
+              dataKey="ram"
+              stroke="#eab308"
+              strokeWidth={2}
+              dot={false}
+              activeDot={{ r: 3, fill: '#eab308' }}
+              fill="url(#hostRamGrad)"
+              isAnimationActive={false}
+            />
+          </AreaChart>
+        </div>
+      </section>
+
+      {/* Per-Server Allocation Breakdown */}
+      <section className="border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden bg-white dark:bg-[#0C0C0E]">
+        <div className="px-4 py-3 bg-zinc-50 dark:bg-zinc-900/60 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
+          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
+            Rincian Pemakaian per Server
+          </div>
+          <span className="text-[11px] font-mono text-zinc-500 tabular-nums">
+            {sortedServers.length} instance
+          </span>
+        </div>
+
+        {sortedServers.length === 0 ? (
+          <div className="p-8 text-center text-xs text-zinc-500">
+            Belum ada server yang terdaftar pada akun Anda.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 text-[11px] font-semibold text-zinc-500">
+                  <th className="py-2.5 px-4">Server</th>
+                  <th className="py-2.5 px-4">Status</th>
+                  <th className="py-2.5 px-4 text-right">CPU Terpakai / Kuota</th>
+                  <th className="py-2.5 px-4 text-right">Memori / Kuota</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
+                {sortedServers.map((srv) => {
+                  const cpu = safeNum(srv.metrics.cpuPercent);
+                  const mem = safeNum(srv.metrics.memoryMb);
+                  const memRatio = srv.memoryLimitMb > 0 ? Math.min(100, Math.round((mem / srv.memoryLimitMb) * 100)) : 0;
+                  const isSuspended = Boolean(srv.suspended);
+                  const statusLabel = isSuspended ? 'SUSPENDED' : getStatusDisplayLabel(srv.metrics.status);
+
+                  return (
+                    <tr key={srv.id} className="hover:bg-zinc-50/80 dark:hover:bg-zinc-900/40 transition-colors">
+                      <td className="py-2.5 px-4">
+                        <Link
+                          href={`/server/${encodeURIComponent(srv.id)}`}
+                          className="font-semibold text-zinc-900 dark:text-zinc-100 hover:underline block truncate"
+                        >
+                          {srv.name}
+                        </Link>
+                        <div className="text-[11px] font-mono text-zinc-500">
+                          {srv.runtime === 'nodejs' ? 'Node.js' : 'Python'} · :{srv.port}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-4 font-mono text-[11px] uppercase whitespace-nowrap">
+                        <span
+                          className={
+                            isSuspended
+                              ? 'text-red-600 dark:text-red-400 font-semibold'
+                              : srv.metrics.status === 'running'
+                              ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                              : srv.metrics.status === 'error'
+                              ? 'text-red-600 dark:text-red-400 font-semibold'
+                              : 'text-zinc-500'
+                          }
+                        >
+                          {statusLabel}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-mono text-[11px] text-zinc-700 dark:text-zinc-300 tabular-nums whitespace-nowrap">
+                        {cpu.toFixed(1)}% / {srv.cpuLimitPercent}%
+                      </td>
+                      <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                        <div className="font-mono text-[11px] text-zinc-700 dark:text-zinc-300 tabular-nums">
+                          {mem.toFixed(0)} / {srv.memoryLimitMb} MB ({memRatio}%)
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </div>
   );

@@ -1,6 +1,6 @@
 import type { AdminServerSummary, AdminUserSummary, ServerStatus, UserRole } from './types';
 
-export type AdminStatusFilter = 'all' | 'running' | 'busy' | 'stopped' | 'error';
+export type AdminStatusFilter = 'all' | 'running' | 'busy' | 'stopped' | 'error' | 'suspended';
 
 export function isBusyServerStatus(status: ServerStatus): boolean {
   return status === 'starting' || status === 'installing' || status === 'stopping';
@@ -33,7 +33,9 @@ export function filterAdminServers(
   const query = options.search.trim().toLowerCase();
   return servers.filter((srv) => {
     const status = srv.metrics.status;
-    if (options.statusFilter === 'busy') {
+    if (options.statusFilter === 'suspended') {
+      if (!srv.suspended) return false;
+    } else if (options.statusFilter === 'busy') {
       if (!isBusyServerStatus(status)) return false;
     } else if (options.statusFilter !== 'all' && status !== options.statusFilter) {
       return false;
@@ -60,23 +62,29 @@ export function computeAdminOverview(
   totalUsers: number;
   adminCount: number;
   regularUserCount: number;
+  suspendedUsersCount: number;
   totalServers: number;
   runningCount: number;
   busyCount: number;
   errorCount: number;
   stoppedCount: number;
+  suspendedCount: number;
 } {
   let adminCount = 0;
+  let suspendedUsersCount = 0;
   for (const u of users) {
     if (u.role === 'admin') adminCount += 1;
+    if (u.suspended) suspendedUsersCount += 1;
   }
 
   let runningCount = 0;
   let busyCount = 0;
   let errorCount = 0;
   let stoppedCount = 0;
+  let suspendedCount = 0;
 
   for (const srv of servers) {
+    if (srv.suspended) suspendedCount += 1;
     const status = srv.metrics.status;
     if (status === 'running') runningCount += 1;
     else if (isBusyServerStatus(status)) busyCount += 1;
@@ -88,11 +96,13 @@ export function computeAdminOverview(
     totalUsers: users.length,
     adminCount,
     regularUserCount: Math.max(0, users.length - adminCount),
+    suspendedUsersCount,
     totalServers: servers.length,
     runningCount,
     busyCount,
     errorCount,
     stoppedCount,
+    suspendedCount,
   };
 }
 

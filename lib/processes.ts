@@ -6,7 +6,30 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { StringDecoder } from 'node:string_decoder';
-import { getServerById, listAllServers } from './db';
+import {
+  getServerById,
+  listAllServers,
+  recordAuditLog,
+  updateServerRecord,
+} from './db';
+import {
+  type AbuseCategory,
+  BLOCKED_CLOUD_METADATA_HOSTS,
+  BURST_OUTBOUND_TX_BYTES_PER_SEC,
+  FORBIDDEN_CHILD_BINARIES,
+  MAX_CONCURRENT_OUTBOUND_SOCKETS,
+  MAX_INSTALL_PROCESSES_PER_SERVER,
+  MAX_OUTBOUND_TCP_CPS,
+  MAX_OUTBOUND_TX_BYTES_PER_SEC,
+  MAX_OUTBOUND_UDP_PPS,
+  MAX_PROCESSES_PER_SERVER,
+  MAX_SERVER_DISK_BYTES,
+  getWorkspaceDiskUsageBytes,
+  recordAbuseIncident,
+  scanPackageJsonForAbuse,
+  scanRequirementsForAbuse,
+  scanServerWorkspaceForAbuse,
+} from './abuse-guard';
 import {
   createStreamPartialState,
   processStreamChunk,
@@ -36,7 +59,7 @@ import {
   type NetworkTrafficState,
 } from './network-stats';
 import { parseSafeStartupCommand } from './security';
-import { emitWorkspaceChanged } from './events';
+import { emitDomainChanged, emitWorkspaceChanged } from './events';
 import type { ConsoleLine, HostInfo, ServerConfig, ServerRuntimeMetrics, ServerStatus } from './types';
 
 interface ManagedProcess {
@@ -50,6 +73,14 @@ interface ManagedProcess {
   exitCode: number | null;
   manualStop: boolean;
   oomKilled: boolean;
+  abuseKilled: boolean;
+  cpuOverLimitMs: number;
+  netFloodStreakMs: number;
+  lastDiskCheckAtMs: number;
+  throttledPaused: boolean;
+  throttleResumeTimer: ReturnType<typeof setTimeout> | null;
+  abuseStrikeTimestamps: number[];
+  oomTimestamps: number[];
   netSockServer: net.Server | null;
   netSockPath: string | null;
   logs: ConsoleLine[];
@@ -69,6 +100,7 @@ const MAX_LOG_LINES = 400;
 const globalForPm = globalThis as unknown as {
   __nodalProcesses?: Map<string, ManagedProcess>;
   __nodalEvents?: EventEmitter;
+  __nodalWatchdogTimer?: ReturnType<typeof setInterval> | null;
   __nodalSystemVersions?: {
     osDistro: string;
     npmVersion: string | null;
@@ -109,6 +141,14 @@ function getOrCreateState(serverId: string): ManagedProcess {
       exitCode: null,
       manualStop: false,
       oomKilled: false,
+      abuseKilled: false,
+      cpuOverLimitMs: 0,
+      netFloodStreakMs: 0,
+      lastDiskCheckAtMs: 0,
+      throttledPaused: false,
+      throttleResumeTimer: null,
+      abuseStrikeTimestamps: [],
+      oomTimestamps: [],
       netSockServer: null,
       netSockPath: null,
       logs: [],
@@ -125,21 +165,38 @@ function getOrCreateState(serverId: string): ManagedProcess {
   return state;
 }
 
-const RUNTIME_HOOKS_DIR = path.join(os.tmpdir(), 'cmnty-runtime-hooks');
-const NODE_NET_HOOK_PATH = path.join(RUNTIME_HOOKS_DIR, 'node-net-hook.cjs');
-const PYTHON_HOOK_DIR = path.join(RUNTIME_HOOKS_DIR, 'python');
-const PYTHON_SITECUSTOMIZE_PATH = path.join(PYTHON_HOOK_DIR, 'sitecustomize.py');
+const BLOCKED_METADATA_JSON = JSON.stringify(Array.from(BLOCKED_CLOUD_METADATA_HOSTS));
+const FORBIDDEN_BINARIES_JSON = JSON.stringify(Array.from(FORBIDDEN_CHILD_BINARIES));
 
 const NODE_NET_HOOK_SOURCE = `'use strict';
 const net = require('net');
+const path = require('path');
 
 const sockPath = process.env.CMNTY_NET_SOCK;
 const scriptPath = process.argv[1] || '';
 const isPackageRunner = /(?:^|[\\/\\\\])(?:npm|npx)-cli\\.js$|(?:^|[\\/\\\\])(?:yarn|pnpm)\\.(?:c?js|mjs)$/i.test(scriptPath);
+const BLOCKED_METADATA = new Set(${BLOCKED_METADATA_JSON});
+const FORBIDDEN_BINS = new Set(${FORBIDDEN_BINARIES_JSON});
+const MAX_UDP_PPS = ${MAX_OUTBOUND_UDP_PPS};
+const MAX_TCP_CPS = ${MAX_OUTBOUND_TCP_CPS};
+const MAX_CONCURRENT_SOCKS = ${MAX_CONCURRENT_OUTBOUND_SOCKETS};
+
+function normalizeHost(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  let h = raw.trim().toLowerCase();
+  if (h.startsWith('[') && h.endsWith(']')) h = h.slice(1, -1);
+  if (h.startsWith('::ffff:')) h = h.slice(7);
+  return h;
+}
+
+function isLoopbackHost(h) {
+  return !h || h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '0.0.0.0';
+}
 
 if (sockPath) {
   try {
     const dgram = require('dgram');
+    const cp = require('child_process');
     const trackedSockets = new Set();
     let closedRxBytes = 0;
     let closedTxBytes = 0;
@@ -149,6 +206,13 @@ if (sockPath) {
     let lastSentTx = -1;
     let netTimer = null;
     let netKickTimer = null;
+    let udpWindowStart = Date.now();
+    let udpPacketsInWindow = 0;
+    let tcpWindowStart = Date.now();
+    let tcpConnectsInWindow = 0;
+    let spawnWindowStart = Date.now();
+    let spawnsInWindow = 0;
+    let lastAlertAt = 0;
 
     function sendHookPayload(payload) {
       try {
@@ -161,6 +225,16 @@ if (sockPath) {
       } catch {}
     }
 
+    function sendAbuseAlert(type, detail, severity) {
+      const now = Date.now();
+      if (severity !== 'critical' && now - lastAlertAt < 1000) return;
+      lastAlertAt = now;
+      sendHookPayload({
+        pid: process.pid,
+        abuseAlert: { type, detail: String(detail || '').slice(0, 220), severity: severity || 'critical' },
+      });
+    }
+
     function sendNetCounters(rx, tx) {
       if (rx === lastSentRx && tx === lastSentTx) return;
       lastSentRx = rx;
@@ -171,107 +245,170 @@ if (sockPath) {
     if (!isPackageRunner) {
       try {
         const fsMod = require('fs');
-      let lastSentStdinActive = false;
-      let stdinOffTimer = null;
-      let stdinResumed = false;
-      let fd0Reads = 0;
+        let lastSentStdinActive = false;
+        let stdinOffTimer = null;
+        let stdinResumed = false;
+        let fd0Reads = 0;
 
-      function hasStdinListeners() {
-        try {
-          return (
-            process.stdin.listenerCount('data') > 0 ||
-            process.stdin.listenerCount('readable') > 0 ||
-            process.stdin.listenerCount('keypress') > 0
-          );
-        } catch {
-          return false;
-        }
-      }
-
-      function publishStdinState(active) {
-        if (active) {
-          if (stdinOffTimer) {
-            clearTimeout(stdinOffTimer);
-            stdinOffTimer = null;
-          }
-          if (!lastSentStdinActive) {
-            lastSentStdinActive = true;
-            sendHookPayload({ pid: process.pid, stdinActive: true });
-          }
-          return;
-        }
-        if (!lastSentStdinActive || stdinOffTimer) return;
-        stdinOffTimer = setTimeout(() => {
-          stdinOffTimer = null;
-          const stillActive = hasStdinListeners() || stdinResumed || fd0Reads > 0;
-          if (!stillActive && lastSentStdinActive) {
-            lastSentStdinActive = false;
-            sendHookPayload({ pid: process.pid, stdinActive: false });
-          }
-        }, 140);
-        if (stdinOffTimer.unref) stdinOffTimer.unref();
-      }
-
-      function evaluateStdinState() {
-        publishStdinState(hasStdinListeners() || stdinResumed || fd0Reads > 0);
-      }
-
-      process.stdin.on('newListener', (ev) => {
-        if (ev === 'data' || ev === 'readable' || ev === 'keypress') {
-          publishStdinState(true);
-        }
-      });
-
-      process.stdin.on('removeListener', (ev) => {
-        if (ev === 'data' || ev === 'readable' || ev === 'keypress') {
-          evaluateStdinState();
-        }
-      });
-
-      const origResume = process.stdin.resume;
-      process.stdin.resume = function (...args) {
-        stdinResumed = true;
-        publishStdinState(true);
-        return origResume.apply(this, args);
-      };
-
-      const origPause = process.stdin.pause;
-      process.stdin.pause = function (...args) {
-        stdinResumed = false;
-        const res = origPause.apply(this, args);
-        evaluateStdinState();
-        return res;
-      };
-
-      const origReadSync = fsMod.readSync;
-      fsMod.readSync = function (fd, ...rest) {
-        if (fd === 0) {
-          fd0Reads += 1;
-          publishStdinState(true);
+        function hasStdinListeners() {
           try {
-            return origReadSync.apply(this, [fd, ...rest]);
-          } finally {
-            fd0Reads = Math.max(0, fd0Reads - 1);
-            evaluateStdinState();
+            return (
+              process.stdin.listenerCount('data') > 0 ||
+              process.stdin.listenerCount('readable') > 0 ||
+              process.stdin.listenerCount('keypress') > 0
+            );
+          } catch {
+            return false;
           }
         }
-        return origReadSync.apply(this, [fd, ...rest]);
-      };
 
-      const origRead = fsMod.read;
-      fsMod.read = function (fd, ...rest) {
-        if (fd === 0 && typeof rest[rest.length - 1] === 'function') {
-          const origCb = rest[rest.length - 1];
-          fd0Reads += 1;
-          publishStdinState(true);
-          rest[rest.length - 1] = function (...cbArgs) {
-            fd0Reads = Math.max(0, fd0Reads - 1);
+        function publishStdinState(active) {
+          if (active) {
+            if (stdinOffTimer) {
+              clearTimeout(stdinOffTimer);
+              stdinOffTimer = null;
+            }
+            if (!lastSentStdinActive) {
+              lastSentStdinActive = true;
+              sendHookPayload({ pid: process.pid, stdinActive: true });
+            }
+            return;
+          }
+          if (!lastSentStdinActive || stdinOffTimer) return;
+          stdinOffTimer = setTimeout(() => {
+            stdinOffTimer = null;
+            const stillActive = hasStdinListeners() || stdinResumed || fd0Reads > 0;
+            if (!stillActive && lastSentStdinActive) {
+              lastSentStdinActive = false;
+              sendHookPayload({ pid: process.pid, stdinActive: false });
+            }
+          }, 140);
+          if (stdinOffTimer.unref) stdinOffTimer.unref();
+        }
+
+        function evaluateStdinState() {
+          publishStdinState(hasStdinListeners() || stdinResumed || fd0Reads > 0);
+        }
+
+        process.stdin.on('newListener', (ev) => {
+          if (ev === 'data' || ev === 'readable' || ev === 'keypress') {
+            publishStdinState(true);
+          }
+        });
+
+        process.stdin.on('removeListener', (ev) => {
+          if (ev === 'data' || ev === 'readable' || ev === 'keypress') {
             evaluateStdinState();
-            return origCb.apply(this, cbArgs);
+          }
+        });
+
+        const origResume = process.stdin.resume;
+        process.stdin.resume = function (...args) {
+          stdinResumed = true;
+          publishStdinState(true);
+          return origResume.apply(this, args);
+        };
+
+        const origPause = process.stdin.pause;
+        process.stdin.pause = function (...args) {
+          stdinResumed = false;
+          const res = origPause.apply(this, args);
+          evaluateStdinState();
+          return res;
+        };
+
+        const origReadSync = fsMod.readSync;
+        fsMod.readSync = function (fd, ...rest) {
+          if (fd === 0) {
+            fd0Reads += 1;
+            publishStdinState(true);
+            try {
+              return origReadSync.apply(this, [fd, ...rest]);
+            } finally {
+              fd0Reads = Math.max(0, fd0Reads - 1);
+              evaluateStdinState();
+            }
+          }
+          return origReadSync.apply(this, [fd, ...rest]);
+        };
+
+        const origRead = fsMod.read;
+        fsMod.read = function (fd, ...rest) {
+          if (fd === 0 && typeof rest[rest.length - 1] === 'function') {
+            const origCb = rest[rest.length - 1];
+            fd0Reads += 1;
+            publishStdinState(true);
+            rest[rest.length - 1] = function (...cbArgs) {
+              fd0Reads = Math.max(0, fd0Reads - 1);
+              evaluateStdinState();
+              return origCb.apply(this, cbArgs);
+            };
+          }
+          return origRead.apply(this, [fd, ...rest]);
+        };
+      } catch {}
+
+      try {
+        function validateChildExec(cmd, argsList) {
+          const now = Date.now();
+          if (now - spawnWindowStart > 5000) {
+            spawnWindowStart = now;
+            spawnsInWindow = 0;
+          }
+          spawnsInWindow += 1;
+          if (spawnsInWindow > 15) {
+            sendAbuseAlert('fork_bomb', 'Terlalu banyak spawn child process dalam 5 detik (>15).', 'critical');
+            throw new Error('Spawn rate limit exceeded (anti fork-bomb guard).');
+          }
+          const rawCmd = typeof cmd === 'string' ? cmd : '';
+          const binName = path.basename(rawCmd.trim().split(/\\s+/)[0] || '').toLowerCase();
+          const joinedArgs = Array.isArray(argsList) ? argsList.join(' ') : '';
+          const fullText = (rawCmd + ' ' + joinedArgs).trim();
+          if (FORBIDDEN_BINS.has(binName)) {
+            sendAbuseAlert('ddos_tool', 'Eksekusi binary terlarang diblokir: ' + binName, 'critical');
+            throw new Error('Binary "' + binName + '" diblokir oleh kebijakan keamanan host.');
+          }
+          if (/(\\/dev\\/(?:tcp|udp)\\/|:\\(\\)\\s*\\{|\\b(?:curl|wget)\\b[^\\n|]{1,180}\\|\\s*(?:sh|bash)\\b|\\b(?:hping3|slowloris|xmrig|masscan|nmap)\\b)/i.test(fullText)) {
+            sendAbuseAlert('reverse_shell', 'Perintah shell berbahaya terdeteksi saat spawn: ' + fullText.slice(0, 80), 'critical');
+            throw new Error('Eksekusi perintah diblokir oleh kebijakan anti-abuse host.');
+          }
+        }
+
+        for (const fnName of ['spawn', 'spawnSync', 'execFile', 'execFileSync']) {
+          const orig = cp[fnName];
+          if (typeof orig === 'function') {
+            cp[fnName] = function (file, args, ...rest) {
+              validateChildExec(file, Array.isArray(args) ? args : []);
+              return orig.apply(this, [file, args, ...rest]);
+            };
+          }
+        }
+        for (const fnName of ['exec', 'execSync']) {
+          const orig = cp[fnName];
+          if (typeof orig === 'function') {
+            cp[fnName] = function (command, ...rest) {
+              validateChildExec(command, []);
+              return orig.apply(this, [command, ...rest]);
+            };
+          }
+        }
+        const origFork = cp.fork;
+        if (typeof origFork === 'function') {
+          cp.fork = function (modulePath, args, ...rest) {
+            validateChildExec(String(modulePath || 'node-fork'), Array.isArray(args) ? args : []);
+            return origFork.apply(this, [modulePath, args, ...rest]);
           };
         }
-        return origRead.apply(this, [fd, ...rest]);
-      };
+        try {
+          const cluster = require('cluster');
+          if (cluster && typeof cluster.fork === 'function') {
+            const origClusterFork = cluster.fork;
+            cluster.fork = function (...args) {
+              validateChildExec('cluster.fork', []);
+              return origClusterFork.apply(this, args);
+            };
+          }
+        } catch {}
       } catch {}
     }
 
@@ -311,6 +448,20 @@ if (sockPath) {
       return cur;
     }
 
+    function parseHostAndPort(args) {
+      const target = extractConnectTarget(args);
+      if (target && typeof target === 'object') {
+        const port = Number(target.port || 0);
+        const host = normalizeHost(target.host || target.hostname || target.localAddress || '');
+        return { host, port };
+      }
+      if (typeof target === 'number') {
+        const host = typeof args[1] === 'string' ? normalizeHost(args[1]) : 'localhost';
+        return { host, port: target };
+      }
+      return { host: '', port: 0 };
+    }
+
     function isInternalOrPipeConnect(args) {
       const target = extractConnectTarget(args);
       if (typeof target === 'string') return true;
@@ -340,6 +491,31 @@ if (sockPath) {
     const origConnect = net.Socket.prototype.connect;
     net.Socket.prototype.connect = function (...args) {
       if (!this._cmntyInternalHook && !isInternalOrPipeConnect(args)) {
+        const { host, port } = parseHostAndPort(args);
+        if (host && BLOCKED_METADATA.has(host)) {
+          sendAbuseAlert('metadata_ssrf', 'Upaya akses IP metadata cloud diblokir: ' + host, 'critical');
+          throw new Error('Akses ke alamat metadata cloud internal diblokir oleh kebijakan keamanan host.');
+        }
+        if (port === 25 && !isLoopbackHost(host)) {
+          sendAbuseAlert('network_flood', 'Koneksi SMTP outbound port 25 diblokir ke ' + host, 'warning');
+          throw new Error('Koneksi keluar SMTP port 25 diblokir.');
+        }
+        if (!isLoopbackHost(host)) {
+          if (trackedSockets.size >= MAX_CONCURRENT_SOCKS) {
+            sendAbuseAlert('network_flood', 'Melebihi batas socket outbound bersamaan (' + MAX_CONCURRENT_SOCKS + ').', 'critical');
+            throw new Error('Batas koneksi socket keluar terlampaui.');
+          }
+          const now = Date.now();
+          if (now - tcpWindowStart >= 1000) {
+            tcpWindowStart = now;
+            tcpConnectsInWindow = 0;
+          }
+          tcpConnectsInWindow += 1;
+          if (tcpConnectsInWindow > MAX_TCP_CPS) {
+            sendAbuseAlert('network_flood', 'TCP connection flood terdeteksi (' + tcpConnectsInWindow + ' conn/s).', 'critical');
+            throw new Error('Batas laju koneksi TCP keluar terlampaui.');
+          }
+        }
         trackTcpSocket(this);
       }
       return origConnect.apply(this, args);
@@ -353,6 +529,17 @@ if (sockPath) {
       return origServerEmit.apply(this, [ev, ...args]);
     };
 
+    const origSetBroadcast = dgram.Socket.prototype.setBroadcast;
+    if (typeof origSetBroadcast === 'function') {
+      dgram.Socket.prototype.setBroadcast = function (flag) {
+        if (flag) {
+          sendAbuseAlert('network_flood', 'UDP broadcast dinonaktifkan oleh kebijakan keamanan host.', 'warning');
+          throw new Error('UDP broadcast tidak diizinkan pada server panel.');
+        }
+        return origSetBroadcast.apply(this, [flag]);
+      };
+    }
+
     const origDgramEmit = dgram.Socket.prototype.emit;
     dgram.Socket.prototype.emit = function (ev, ...args) {
       if (ev === 'message' && args[0] && typeof args[0].length === 'number') {
@@ -364,6 +551,25 @@ if (sockPath) {
 
     const origDgramSend = dgram.Socket.prototype.send;
     dgram.Socket.prototype.send = function (msg, ...rest) {
+      for (const arg of rest) {
+        if (typeof arg === 'string') {
+          const h = normalizeHost(arg);
+          if (BLOCKED_METADATA.has(h) || h === '255.255.255.255') {
+            sendAbuseAlert('metadata_ssrf', 'Pengiriman UDP ke host terlarang diblokir: ' + h, 'critical');
+            throw new Error('Target UDP diblokir oleh kebijakan keamanan host.');
+          }
+        }
+      }
+      const now = Date.now();
+      if (now - udpWindowStart >= 1000) {
+        udpWindowStart = now;
+        udpPacketsInWindow = 0;
+      }
+      udpPacketsInWindow += 1;
+      if (udpPacketsInWindow > MAX_UDP_PPS) {
+        sendAbuseAlert('network_flood', 'UDP packet flood terdeteksi (' + udpPacketsInWindow + ' pkt/s).', 'critical');
+        throw new Error('Batas laju paket UDP keluar terlampaui (anti-DDoS guard).');
+      }
       try {
         if (typeof msg === 'string' || Buffer.isBuffer(msg) || ArrayBuffer.isView(msg)) {
           const offset = typeof rest[0] === 'number' && typeof rest[1] === 'number' ? rest[1] : msg.byteLength ?? msg.length;
@@ -386,8 +592,13 @@ if (sockPath) {
 
 const PYTHON_SITECUSTOMIZE_SOURCE = `import json
 import os
+import time as _cmnty_time
 
 _sock_path = os.environ.get("CMNTY_NET_SOCK")
+_BLOCKED_METADATA = set(${BLOCKED_METADATA_JSON})
+_FORBIDDEN_BINS = set(${FORBIDDEN_BINARIES_JSON})
+_MAX_UDP_PPS = ${MAX_OUTBOUND_UDP_PPS}
+_MAX_TCP_CPS = ${MAX_OUTBOUND_TCP_CPS}
 
 if _sock_path:
     try:
@@ -401,9 +612,38 @@ if _sock_path:
         _net_rx = 0
         _net_tx = 0
         _net_started = False
+        _udp_win_start = _cmnty_time.time()
+        _udp_win_count = 0
+        _tcp_win_start = _cmnty_time.time()
+        _tcp_win_count = 0
+        _spawn_win_start = _cmnty_time.time()
+        _spawn_win_count = 0
         _inet_families = tuple(
             getattr(_socket, name) for name in ("AF_INET", "AF_INET6") if hasattr(_socket, name)
         )
+
+        def _norm_host(h):
+            if not h or not isinstance(h, str):
+                return ""
+            s = h.strip().lower()
+            if s.startswith("[") and s.endswith("]"):
+                s = s[1:-1]
+            if s.startswith("::ffff:"):
+                s = s[7:]
+            return s
+
+        def _is_loopback(h):
+            return not h or h in ("localhost", "127.0.0.1", "::1", "0.0.0.0")
+
+        def _send_abuse_alert(kind, detail, severity="critical"):
+            try:
+                c = _orig_c_socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
+                c.connect(_sock_path)
+                payload = {"pid": os.getpid(), "abuseAlert": {"type": kind, "detail": str(detail)[:220], "severity": severity}}
+                c.sendall((json.dumps(payload) + "\\n").encode("utf-8"))
+                c.close()
+            except Exception:
+                pass
 
         def _net_reporter():
             import time
@@ -447,12 +687,71 @@ if _sock_path:
                     _net_tx += int(n)
                 _ensure_net_thread()
 
+        def _check_target_addr(addr, is_udp=False):
+            global _udp_win_start, _udp_win_count, _tcp_win_start, _tcp_win_count
+            host = ""
+            port = 0
+            if isinstance(addr, tuple) and len(addr) >= 2:
+                host = _norm_host(str(addr[0]))
+                try:
+                    port = int(addr[1])
+                except Exception:
+                    port = 0
+            if host in _BLOCKED_METADATA or host == "255.255.255.255":
+                _send_abuse_alert("metadata_ssrf", f"Akses ke metadata/broadcast host diblokir: {host}", "critical")
+                raise PermissionError("Akses ke host metadata/broadcast diblokir oleh kebijakan keamanan.")
+            if port == 25 and not _is_loopback(host):
+                _send_abuse_alert("network_flood", f"Koneksi SMTP port 25 diblokir ke {host}", "warning")
+                raise PermissionError("Koneksi SMTP port 25 diblokir.")
+            now = _cmnty_time.time()
+            with _net_lock:
+                if is_udp:
+                    if now - _udp_win_start >= 1.0:
+                        _udp_win_start = now
+                        _udp_win_count = 0
+                    _udp_win_count += 1
+                    if _udp_win_count > _MAX_UDP_PPS:
+                        _send_abuse_alert("network_flood", f"UDP flood terdeteksi ({_udp_win_count} pkt/s).", "critical")
+                        raise PermissionError("Batas paket UDP keluar terlampaui (anti-DDoS guard).")
+                elif not _is_loopback(host):
+                    if now - _tcp_win_start >= 1.0:
+                        _tcp_win_start = now
+                        _tcp_win_count = 0
+                    _tcp_win_count += 1
+                    if _tcp_win_count > _MAX_TCP_CPS:
+                        _send_abuse_alert("network_flood", f"TCP flood terdeteksi ({_tcp_win_count} conn/s).", "critical")
+                        raise PermissionError("Batas koneksi TCP keluar terlampaui.")
+
         class _CmntyTrackedSocket(_orig_stdlib_socket):
+            def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+                af_packet = getattr(_socket, "AF_PACKET", -999)
+                sock_raw = getattr(_socket, "SOCK_RAW", -999)
+                if family == af_packet or (isinstance(type, int) and (type & 0xF) == sock_raw):
+                    _send_abuse_alert("ddos_tool", "Pembuatan raw socket (SOCK_RAW / AF_PACKET) diblokir.", "critical")
+                    raise PermissionError("Raw socket diblokir oleh kebijakan keamanan host.")
+                super().__init__(family, type, proto, fileno)
+
             def _is_inet(self):
                 try:
                     return self.family in _inet_families
                 except Exception:
                     return False
+
+            def setsockopt(self, level, optname, value, *args):
+                if level == getattr(_socket, "SOL_SOCKET", -1) and optname == getattr(_socket, "SO_BROADCAST", -1) and value:
+                    _send_abuse_alert("network_flood", "SO_BROADCAST diblokir oleh kebijakan keamanan.", "warning")
+                    raise PermissionError("UDP broadcast diblokir oleh kebijakan keamanan host.")
+                return super().setsockopt(level, optname, value, *args)
+
+            def connect(self, address):
+                if self._is_inet():
+                    _check_target_addr(address, is_udp=(self.type & 0xF) == getattr(_socket, "SOCK_DGRAM", 2))
+                return super().connect(address)
+
+            def connect_ex(self, address):
+                if self._is_inet():
+                    _check_target_addr(address, is_udp=(self.type & 0xF) == getattr(_socket, "SOCK_DGRAM", 2))
+                return super().connect_ex(address)
 
             def recv(self, bufsize, flags=0):
                 data = super().recv(bufsize, flags)
@@ -479,6 +778,8 @@ if _sock_path:
                 return n, addr
 
             def send(self, data, flags=0):
+                if self._is_inet() and (self.type & 0xF) == getattr(_socket, "SOCK_DGRAM", 2):
+                    _check_target_addr(None, is_udp=True)
                 n = super().send(data, flags)
                 if self._is_inet():
                     _add_tx(n)
@@ -494,12 +795,68 @@ if _sock_path:
                 return res
 
             def sendto(self, data, *args):
+                if self._is_inet():
+                    addr = args[-1] if args else None
+                    _check_target_addr(addr, is_udp=True)
                 n = super().sendto(data, *args)
                 if self._is_inet():
                     _add_tx(n)
                 return n
 
         _stdlib_socket.socket = _CmntyTrackedSocket
+
+        try:
+            import subprocess as _subprocess
+
+            def _guard_py_exec(cmd_text, cmd_args=None):
+                global _spawn_win_start, _spawn_win_count
+                now = _cmnty_time.time()
+                with _net_lock:
+                    if now - _spawn_win_start > 5.0:
+                        _spawn_win_start = now
+                        _spawn_win_count = 0
+                    _spawn_win_count += 1
+                    if _spawn_win_count > 15:
+                        _send_abuse_alert("fork_bomb", "Spawn subprocess Python berlebihan (>15/5s).", "critical")
+                        raise PermissionError("Batas spawn subprocess terlampaui.")
+                cmd_str = " ".join([str(x) for x in cmd_args]) if isinstance(cmd_args, (list, tuple)) else str(cmd_text or "")
+                first = (cmd_args[0] if isinstance(cmd_args, (list, tuple)) and cmd_args else cmd_str.split(" ")[0] if cmd_str else "")
+                bin_name = os.path.basename(str(first)).lower()
+                if bin_name in _FORBIDDEN_BINS:
+                    _send_abuse_alert("ddos_tool", f"Binary terlarang diblokir: {bin_name}", "critical")
+                    raise PermissionError(f"Binary {bin_name} diblokir oleh kebijakan keamanan host.")
+                low = cmd_str.lower()
+                if "/dev/tcp/" in low or "/dev/udp/" in low or ":(){" in low or "curl" in low and "| sh" in low or "curl" in low and "| bash" in low:
+                    _send_abuse_alert("reverse_shell", "Pola shell berbahaya diblokir di subprocess.", "critical")
+                    raise PermissionError("Perintah diblokir oleh kebijakan keamanan host.")
+
+            _orig_popen_init = _subprocess.Popen.__init__
+            def _cmnty_popen_init(self, args, *pargs, **kwargs):
+                _guard_py_exec(args, args if isinstance(args, (list, tuple)) else None)
+                return _orig_popen_init(self, args, *pargs, **kwargs)
+            _subprocess.Popen.__init__ = _cmnty_popen_init
+
+            _orig_os_system = os.system
+            def _cmnty_os_system(cmd):
+                _guard_py_exec(cmd)
+                return _orig_os_system(cmd)
+            os.system = _cmnty_os_system
+
+            if hasattr(os, "popen"):
+                _orig_os_popen = os.popen
+                def _cmnty_os_popen(cmd, *pargs, **kwargs):
+                    _guard_py_exec(cmd)
+                    return _orig_os_popen(cmd, *pargs, **kwargs)
+                os.popen = _cmnty_os_popen
+
+            if hasattr(os, "fork"):
+                _orig_os_fork = os.fork
+                def _cmnty_os_fork():
+                    _guard_py_exec("os.fork")
+                    return _orig_os_fork()
+                os.fork = _cmnty_os_fork
+        except Exception:
+            pass
 
         try:
             import ssl as _ssl
@@ -647,6 +1004,11 @@ if _sock_path:
         pass
 `;
 
+const RUNTIME_HOOK_DIR = path.join(os.tmpdir(), 'cmnty-panel-runtime-hooks');
+const PYTHON_HOOK_DIR = path.join(RUNTIME_HOOK_DIR, 'py');
+const NODE_NET_HOOK_PATH = path.join(RUNTIME_HOOK_DIR, 'cmnty-net-hook.cjs');
+const PYTHON_SITECUSTOMIZE_PATH = path.join(PYTHON_HOOK_DIR, 'sitecustomize.py');
+
 function ensureRuntimeHooks(): void {
   if (!fs.existsSync(PYTHON_HOOK_DIR)) {
     fs.mkdirSync(PYTHON_HOOK_DIR, { recursive: true });
@@ -657,6 +1019,162 @@ function ensureRuntimeHooks(): void {
   if (!fs.existsSync(PYTHON_SITECUSTOMIZE_PATH) || fs.readFileSync(PYTHON_SITECUSTOMIZE_PATH, 'utf8') !== PYTHON_SITECUSTOMIZE_SOURCE) {
     fs.writeFileSync(PYTHON_SITECUSTOMIZE_PATH, PYTHON_SITECUSTOMIZE_SOURCE, 'utf8');
   }
+}
+
+function clearThrottleTimerAndResume(state: ManagedProcess): void {
+  if (state.throttleResumeTimer) {
+    clearTimeout(state.throttleResumeTimer);
+    state.throttleResumeTimer = null;
+  }
+  if (state.throttledPaused) {
+    state.throttledPaused = false;
+    if (state.pid && process.platform !== 'win32') {
+      try {
+        process.kill(-state.pid, 'SIGCONT');
+      } catch {
+        try {
+          process.kill(state.pid, 'SIGCONT');
+        } catch {
+        }
+      }
+    }
+  }
+}
+
+function normalizeAbuseCategory(raw?: string): AbuseCategory {
+  switch (raw) {
+    case 'ddos_tool':
+    case 'network_flood':
+    case 'crypto_miner':
+    case 'fork_bomb':
+    case 'reverse_shell':
+    case 'port_scanner':
+    case 'metadata_ssrf':
+    case 'cpu_abuse':
+    case 'disk_abuse':
+      return raw;
+    default:
+      return 'ddos_tool';
+  }
+}
+
+export function clearServerAbuseStrikes(serverId: string): void {
+  const state = getProcessMap().get(serverId);
+  if (!state) return;
+  state.abuseStrikeTimestamps = [];
+  state.abuseKilled = false;
+  state.cpuOverLimitMs = 0;
+  state.netFloodStreakMs = 0;
+}
+
+export function getServerAbuseStrikeCount(serverId: string): number {
+  const state = getProcessMap().get(serverId);
+  if (!state) return 0;
+  const now = Date.now();
+  const recent = state.abuseStrikeTimestamps.filter((ts) => now - ts < 15 * 60_000);
+  state.abuseStrikeTimestamps = recent;
+  return recent.length;
+}
+
+async function handleAbuseViolation(
+  serverId: string,
+  category: AbuseCategory,
+  detail: string,
+  options: { killImmediately?: boolean; autoSuspend?: boolean } = {}
+): Promise<void> {
+  const state = getOrCreateState(serverId);
+  const now = Date.now();
+  const server = getServerById(serverId);
+  const serverName = server?.name || serverId;
+
+  const recentStrikes = state.abuseStrikeTimestamps.filter((ts) => now - ts < 15 * 60_000);
+  recentStrikes.push(now);
+  state.abuseStrikeTimestamps = recentStrikes;
+
+  const shouldAutoSuspend =
+    Boolean(options.autoSuspend) || recentStrikes.length >= 3;
+
+  appendLog(
+    serverId,
+    'system',
+    `[Anti-Abuse Guard] Pelanggaran "${category}" terdeteksi: ${detail}`
+  );
+
+  recordAbuseIncident({
+    serverId,
+    serverName,
+    category,
+    detail,
+    timestamp: new Date(now).toISOString(),
+    autoSuspended: shouldAutoSuspend,
+  });
+
+  if ((options.killImmediately || shouldAutoSuspend) && !state.abuseKilled) {
+    state.abuseKilled = true;
+    state.status = 'stopping';
+    clearThrottleTimerAndResume(state);
+    emitStatus(serverId);
+    if (state.installChild) {
+      killProcessTree(state.installChild, 'SIGKILL');
+    }
+    if (state.child) {
+      killProcessTree(state.child, 'SIGKILL');
+    }
+  }
+
+  if (shouldAutoSuspend && server && !server.suspended) {
+    const reason = `Auto-suspend Anti-Abuse (${category}): ${detail}`.slice(0, 220);
+    try {
+      await updateServerRecord(serverId, {
+        suspended: true,
+        suspendedReason: reason,
+        suspendedAt: new Date(now).toISOString(),
+      });
+      appendLog(
+        serverId,
+        'system',
+        `Server disuspend otomatis oleh proteksi host: ${reason}`
+      );
+    } catch {
+    }
+  }
+
+  try {
+    await recordAuditLog({
+      serverId,
+      serverName,
+      actorId: null,
+      actorEmail: 'system@cmnty.guard',
+      actorName: 'cmnty Anti-Abuse',
+      category: 'security',
+      action: `abuse.${category}`,
+      detail: `${detail}${shouldAutoSuspend ? ' [Auto-Suspended]' : ''}`,
+      ip: '127.0.0.1',
+    });
+  } catch {
+  }
+
+  emitDomainChanged({ scope: 'admin', domain: 'abuse' });
+  emitWorkspaceChanged(`abuse:${serverId}`);
+}
+
+function ensureResourceWatchdog(): void {
+  if (globalForPm.__nodalWatchdogTimer) return;
+  const timer = setInterval(() => {
+    const map = getProcessMap();
+    for (const state of map.values()) {
+      const isActive =
+        state.status === 'running' ||
+        state.status === 'starting' ||
+        state.status === 'installing' ||
+        state.status === 'stopping';
+      if (isActive && state.pid) {
+        readLinuxProcStats(state);
+      }
+    }
+  }, 500);
+  if (timer.unref) timer.unref();
+  globalForPm.__nodalWatchdogTimer = timer;
 }
 
 function cleanupNetMonitor(state: ManagedProcess): void {
@@ -683,6 +1201,7 @@ async function setupNetMonitor(serverId: string, state: ManagedProcess): Promise
 }> {
   cleanupNetMonitor(state);
   ensureRuntimeHooks();
+  ensureResourceWatchdog();
 
   const token = crypto.randomBytes(5).toString('hex');
   const sockPath = path.join(os.tmpdir(), `cmnty-net-${serverId}-${token}.sock`);
@@ -702,7 +1221,21 @@ async function setupNetMonitor(serverId: string, state: ManagedProcess): Promise
               netRxBytes?: number;
               netTxBytes?: number;
               stdinActive?: boolean;
+              abuseAlert?: {
+                type?: string;
+                detail?: string;
+                severity?: 'warning' | 'critical';
+              };
             };
+            if (msg.abuseAlert && typeof msg.abuseAlert === 'object') {
+              const category = normalizeAbuseCategory(msg.abuseAlert.type);
+              const detail = msg.abuseAlert.detail || 'Aktivitas terlarang diblokir oleh sandbox runtime.';
+              const isCritical = msg.abuseAlert.severity === 'critical';
+              void handleAbuseViolation(serverId, category, detail, {
+                killImmediately: isCritical,
+                autoSuspend: isCritical,
+              });
+            }
             if (typeof msg.stdinActive === 'boolean' && state.stdinActive !== msg.stdinActive) {
               state.stdinActive = msg.stdinActive;
               emitStatus(serverId);
@@ -909,12 +1442,26 @@ function readLinuxProcStats(state: ManagedProcess): { cpuPercent: number; memory
   }
 
   const now = Date.now();
+  const prevSampleTimeMs = state.lastSampleTimeMs ?? now;
   if (state.lastSampleTimeMs !== undefined && now - state.lastSampleTimeMs < 420) {
     return { cpuPercent: state.cpuPercent, memoryMb: state.memoryMb };
   }
+  const elapsedMs = Math.max(420, now - prevSampleTimeMs);
 
   try {
     const pids = collectProcessGroupPids(state.pid);
+    const maxPids =
+      state.status === 'installing' ? MAX_INSTALL_PROCESSES_PER_SERVER : MAX_PROCESSES_PER_SERVER;
+    if (pids.length > maxPids && !state.abuseKilled && !state.manualStop) {
+      void handleAbuseViolation(
+        state.serverId,
+        'fork_bomb',
+        `Jumlah proses melebihi batas aman (${pids.length}/${maxPids} PID).`,
+        { killImmediately: true, autoSuspend: true }
+      );
+      return { cpuPercent: state.cpuPercent, memoryMb: state.memoryMb };
+    }
+
     let totalRssKb = 0;
     let hasRssSample = false;
     let totalJiffies = 0;
@@ -973,9 +1520,10 @@ function readLinuxProcStats(state: ManagedProcess): { cpuPercent: number; memory
     state.memoryMb = memoryMb;
 
     const server = getServerById(state.serverId);
-    if (server && memoryMb > server.memoryLimitMb && state.child) {
+    if (server && memoryMb > server.memoryLimitMb && state.child && !state.oomKilled) {
       state.oomKilled = true;
       state.status = 'stopping';
+      clearThrottleTimerAndResume(state);
       appendLog(
         state.serverId,
         'system',
@@ -983,6 +1531,110 @@ function readLinuxProcStats(state: ManagedProcess): { cpuPercent: number; memory
       );
       emitStatus(state.serverId);
       killProcessTree(state.child, 'SIGKILL');
+      return { cpuPercent, memoryMb };
+    }
+
+    // Outbound network bandwidth flood guard
+    if (!state.abuseKilled && !state.manualStop) {
+      const netRates = sampleNetworkRates(state.networkState, now);
+      if (netRates.txBytesPerSec >= BURST_OUTBOUND_TX_BYTES_PER_SEC) {
+        const mbps = (netRates.txBytesPerSec / (1024 * 1024)).toFixed(1);
+        void handleAbuseViolation(
+          state.serverId,
+          'network_flood',
+          `Lonjakan bandwidth outbound ekstrem (${mbps} MiB/s) terdeteksi.`,
+          { killImmediately: true, autoSuspend: true }
+        );
+        return { cpuPercent, memoryMb };
+      }
+      if (netRates.txBytesPerSec >= MAX_OUTBOUND_TX_BYTES_PER_SEC) {
+        state.netFloodStreakMs += elapsedMs;
+        if (state.netFloodStreakMs >= 5000) {
+          const mbps = (netRates.txBytesPerSec / (1024 * 1024)).toFixed(1);
+          void handleAbuseViolation(
+            state.serverId,
+            'network_flood',
+            `Trafik outbound melebihi batas aman secara terus-menerus (${mbps} MiB/s).`,
+            { killImmediately: true, autoSuspend: true }
+          );
+          return { cpuPercent, memoryMb };
+        }
+      } else {
+        state.netFloodStreakMs = Math.max(0, state.netFloodStreakMs - elapsedMs);
+      }
+    }
+
+    // CPU quota duty-cycle throttling + sustained CPU abuse protection
+    if (
+      server &&
+      server.cpuLimitPercent > 0 &&
+      state.status === 'running' &&
+      state.child &&
+      state.pid &&
+      !state.abuseKilled &&
+      !state.manualStop
+    ) {
+      if (cpuPercent > server.cpuLimitPercent * 1.1 && !state.throttledPaused && process.platform !== 'win32') {
+        const pauseRatio = Math.min(0.75, Math.max(0.2, 1 - server.cpuLimitPercent / Math.max(1, cpuPercent)));
+        const pauseMs = Math.round(pauseRatio * 450);
+        try {
+          process.kill(-state.pid, 'SIGSTOP');
+          state.throttledPaused = true;
+          const targetPid = state.pid;
+          state.throttleResumeTimer = setTimeout(() => {
+            state.throttleResumeTimer = null;
+            if (state.throttledPaused) {
+              state.throttledPaused = false;
+              try {
+                process.kill(-targetPid, 'SIGCONT');
+              } catch {
+                try {
+                  process.kill(targetPid, 'SIGCONT');
+                } catch {
+                }
+              }
+            }
+          }, pauseMs);
+          if (state.throttleResumeTimer.unref) state.throttleResumeTimer.unref();
+        } catch {
+        }
+      }
+
+      if (cpuPercent > server.cpuLimitPercent * 1.35) {
+        state.cpuOverLimitMs += elapsedMs;
+        const extremeCpu = cpuPercent > server.cpuLimitPercent * 2.5 && state.cpuOverLimitMs >= 6000;
+        if (extremeCpu || state.cpuOverLimitMs >= 18000) {
+          const recentCount = state.abuseStrikeTimestamps.filter((ts) => now - ts < 15 * 60_000).length;
+          void handleAbuseViolation(
+            state.serverId,
+            'cpu_abuse',
+            `Pemakaian CPU berkelanjutan melebihi kuota (${cpuPercent.toFixed(1)}% / batas ${server.cpuLimitPercent}%).`,
+            { killImmediately: true, autoSuspend: recentCount + 1 >= 3 }
+          );
+          return { cpuPercent, memoryMb };
+        }
+      } else if (cpuPercent <= server.cpuLimitPercent * 1.05) {
+        state.cpuOverLimitMs = Math.max(0, state.cpuOverLimitMs - elapsedMs * 2);
+      }
+    }
+
+    // Periodic disk quota check (every 30s)
+    if (!state.abuseKilled && !state.manualStop && now - state.lastDiskCheckAtMs >= 30_000) {
+      state.lastDiskCheckAtMs = now;
+      try {
+        const diskBytes = getWorkspaceDiskUsageBytes(ensureServerDir(state.serverId));
+        if (diskBytes > MAX_SERVER_DISK_BYTES) {
+          const mb = Math.round(diskBytes / (1024 * 1024));
+          const maxMb = Math.round(MAX_SERVER_DISK_BYTES / (1024 * 1024));
+          void handleAbuseViolation(
+            state.serverId,
+            'disk_abuse',
+            `Ukuran direktori workspace melebihi batas (${mb} MiB / ${maxMb} MiB).`,
+            { killImmediately: true, autoSuspend: false }
+          );
+        }
+      } catch {
+      }
     }
 
     return { cpuPercent, memoryMb };
@@ -1123,8 +1775,14 @@ function buildSafeEnv(
     PYTHONIOENCODING: 'utf-8',
     PIP_PROGRESS_BAR: 'off',
     NODE_ENV: diskEnv.NODE_ENV || 'production',
-    PORT: String(server.port),
     ...diskEnv,
+    PORT: String(server.port),
+    CMNTY_DB_DIR: path.join(cwd, '.cmnty_db'),
+    UV_THREADPOOL_SIZE: '4',
+    OMP_NUM_THREADS: '1',
+    OPENBLAS_NUM_THREADS: '1',
+    MKL_NUM_THREADS: '1',
+    GOMAXPROCS: '1',
     ...(nodeOptions ? { NODE_OPTIONS: nodeOptions } : {}),
     ...(pythonPath ? { PYTHONPATH: pythonPath } : {}),
     ...(netMonitor
@@ -1141,6 +1799,12 @@ function killProcessTree(
 ): void {
   const pid = child.pid;
   if (pid && process.platform !== 'win32') {
+    if (signal !== 'SIGSTOP' && signal !== 'SIGCONT') {
+      try {
+        process.kill(-pid, 'SIGCONT');
+      } catch {
+      }
+    }
     try {
       process.kill(-pid, signal);
       return;
@@ -1169,6 +1833,10 @@ function runProcessCommand(
       detached: process.platform !== 'win32',
       stdio: ['pipe', 'pipe', 'pipe'],
     });
+    try {
+      if (child.pid) os.setPriority(child.pid, 10);
+    } catch {
+    }
     state.installChild = child;
     state.pid = child.pid ?? null;
     emitStatus(serverId);
@@ -1265,15 +1933,22 @@ function needsDependencyInstall(server: ServerConfig, cwd: string): boolean {
 async function ensureServerDependencies(server: ServerConfig, cwd: string): Promise<void> {
   const state = getOrCreateState(server.id);
 
+  const diskBytes = getWorkspaceDiskUsageBytes(cwd);
+  if (diskBytes >= MAX_SERVER_DISK_BYTES) {
+    throw new Error('Kuota penyimpanan workspace server (2 GiB) telah penuh. Hapus file lama sebelum memasang dependensi.');
+  }
+
   if (server.runtime === 'nodejs') {
     const pkgPath = path.join(cwd, 'package.json');
     if (!fs.existsSync(pkgPath)) {
       return;
     }
 
+    let rawPkg = '';
     let pkgJson: { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
     try {
-      pkgJson = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+      rawPkg = fs.readFileSync(pkgPath, 'utf8');
+      pkgJson = JSON.parse(rawPkg);
     } catch {
       state.status = 'error';
       state.startedAtMs = null;
@@ -1281,6 +1956,18 @@ async function ensureServerDependencies(server: ServerConfig, cwd: string): Prom
       const msg = 'Invalid package.json file (malformed JSON syntax).';
       appendLog(server.id, 'system', msg);
       throw new Error(msg);
+    }
+
+    const pkgScan = scanPackageJsonForAbuse(rawPkg);
+    if (pkgScan.blocked) {
+      await handleAbuseViolation(server.id, pkgScan.category || 'ddos_tool', pkgScan.reason || 'Paket terlarang pada package.json.', {
+        killImmediately: false,
+        autoSuspend: false,
+      });
+      state.status = 'error';
+      state.startedAtMs = null;
+      emitStatus(server.id);
+      throw new Error(pkgScan.reason || 'package.json mengandung paket atau skrip berbahaya.');
     }
 
     const depCount =
@@ -1333,8 +2020,20 @@ async function ensureServerDependencies(server: ServerConfig, cwd: string): Prom
     return;
   }
 
-  const reqLines = fs
-    .readFileSync(reqPath, 'utf8')
+  const rawReq = fs.readFileSync(reqPath, 'utf8');
+  const reqScan = scanRequirementsForAbuse(rawReq);
+  if (reqScan.blocked) {
+    await handleAbuseViolation(server.id, reqScan.category || 'ddos_tool', reqScan.reason || 'Paket terlarang pada requirements.txt.', {
+      killImmediately: false,
+      autoSuspend: false,
+    });
+    state.status = 'error';
+    state.startedAtMs = null;
+    emitStatus(server.id);
+    throw new Error(reqScan.reason || 'requirements.txt mengandung paket berbahaya.');
+  }
+
+  const reqLines = rawReq
     .replace(/\r\n/g, '\n')
     .split('\n')
     .map((line) => line.trim())
@@ -1565,6 +2264,10 @@ async function launchServerProcess(
     detached: process.platform !== 'win32',
     stdio: ['pipe', 'pipe', 'pipe'],
   });
+  try {
+    if (child.pid) os.setPriority(child.pid, 10);
+  } catch {
+  }
 
   state.child = child;
   state.stdinActive = false;
@@ -1602,6 +2305,7 @@ async function launchServerProcess(
   });
 
   child.on('error', (err) => {
+    clearThrottleTimerAndResume(state);
     const remOut = stdoutDecoder.end();
     if (remOut) appendLog(serverId, 'stdout', remOut);
     const remErr = stderrDecoder.end();
@@ -1623,6 +2327,7 @@ async function launchServerProcess(
   });
 
   child.on('close', (code) => {
+    clearThrottleTimerAndResume(state);
     const remOut = stdoutDecoder.end();
     if (remOut) appendLog(serverId, 'stdout', remOut);
     const remErr = stderrDecoder.end();
@@ -1636,14 +2341,26 @@ async function launchServerProcess(
     state.exitCode = code;
     state.cpuPercent = 0;
     state.memoryMb = 0;
+    state.cpuOverLimitMs = 0;
+    state.netFloodStreakMs = 0;
     resetNetworkTrafficState(state.networkState);
     const wasManual = state.manualStop;
     const wasOom = state.oomKilled;
+    const wasAbuse = state.abuseKilled;
     state.oomKilled = false;
-    state.status = (code === 0 || wasManual) && !wasOom ? 'stopped' : 'error';
+    state.abuseKilled = false;
+    state.status = (code === 0 || wasManual) && !wasOom && !wasAbuse ? 'stopped' : 'error';
     state.startedAtMs = null;
 
-    if (wasOom || (!wasManual && code !== 0)) {
+    if (wasOom) {
+      const nowMs = Date.now();
+      state.oomTimestamps = state.oomTimestamps.filter((ts) => nowMs - ts < 5 * 60_000);
+      state.oomTimestamps.push(nowMs);
+    }
+
+    if (wasAbuse) {
+      appendLog(serverId, 'system', 'Process terminated by Anti-Abuse Guard. Auto-restart disabled for this stop.');
+    } else if (wasOom || (!wasManual && code !== 0)) {
       appendLog(serverId, 'system', '---------- Detected server process in a crashed state! ----------');
       appendLog(serverId, 'system', `Exit code: ${code ?? 'null'}`);
       appendLog(serverId, 'system', `Out of memory: ${wasOom ? 'true' : 'false'}`);
@@ -1651,10 +2368,26 @@ async function launchServerProcess(
     appendLog(serverId, 'system', 'Server marked as offline...');
     emitStatus(serverId);
 
+    const oomLoopBlocked = wasOom && state.oomTimestamps.length >= 4;
+    if (oomLoopBlocked) {
+      appendLog(serverId, 'system', 'Auto-restart halted: excessive out-of-memory crashes detected in the last 5 minutes.');
+    }
+
     const latestConfig = getServerById(serverId);
-    if (!wasManual && latestConfig?.autoRestart && (code !== 0 || wasOom)) {
+    if (
+      !wasManual &&
+      !wasAbuse &&
+      !oomLoopBlocked &&
+      latestConfig?.autoRestart &&
+      !latestConfig?.suspended &&
+      (code !== 0 || wasOom)
+    ) {
       appendLog(serverId, 'system', 'Auto-restart enabled: rebooting server in 2 seconds...');
       setTimeout(() => {
+        const refreshedConfig = getServerById(serverId);
+        if (!refreshedConfig || refreshedConfig.suspended || !refreshedConfig.autoRestart) {
+          return;
+        }
         const current = getOrCreateState(serverId);
         if (current.status === 'error' || current.status === 'stopped') {
           startServerProcess(serverId).catch((err) => {
@@ -1671,6 +2404,11 @@ export async function startServerProcess(serverId: string): Promise<ServerRuntim
   if (!server) {
     throw new Error('Server tidak ditemukan.');
   }
+  if (server.suspended) {
+    throw new Error(
+      `Server sedang disuspend oleh administrator${server.suspendedReason ? `: ${server.suspendedReason}` : '.'}`
+    );
+  }
 
   const state = getOrCreateState(serverId);
   if (
@@ -1686,11 +2424,17 @@ export async function startServerProcess(serverId: string): Promise<ServerRuntim
   state.startedAtMs = Date.now();
   state.manualStop = false;
   state.oomKilled = false;
+  state.abuseKilled = false;
+  state.cpuOverLimitMs = 0;
+  state.netFloodStreakMs = 0;
+  state.lastDiskCheckAtMs = 0;
+  clearThrottleTimerAndResume(state);
   state.exitCode = null;
   state.lastCpuJiffies = undefined;
   state.lastSampleTimeMs = undefined;
   resetNetworkTrafficState(state.networkState);
   emitStatus(serverId);
+  ensureResourceWatchdog();
 
   appendLog(serverId, 'system', 'Server marked as starting...');
 
@@ -1698,6 +2442,27 @@ export async function startServerProcess(serverId: string): Promise<ServerRuntim
   let parsed: ReturnType<typeof parseSafeStartupCommand>;
   try {
     cwd = ensureServerDir(serverId);
+
+    const diskUsage = getWorkspaceDiskUsageBytes(cwd);
+    if (diskUsage > MAX_SERVER_DISK_BYTES) {
+      throw new Error(
+        `Kuota penyimpanan server (2 GiB) terlampaui (${Math.round(diskUsage / (1024 * 1024))} MiB). Hapus file besar terlebih dahulu.`
+      );
+    }
+
+    const scanResult = scanServerWorkspaceForAbuse(cwd);
+    if (scanResult.blocked) {
+      await handleAbuseViolation(
+        serverId,
+        scanResult.category || 'ddos_tool',
+        `${scanResult.reason || 'Konten berbahaya terdeteksi'}${scanResult.file ? ` (${scanResult.file})` : ''}`,
+        { killImmediately: false, autoSuspend: false }
+      );
+      throw new Error(
+        `${scanResult.reason || 'Skrip berbahaya diblokir.'}${scanResult.file ? ` [File: ${scanResult.file}]` : ''}`
+      );
+    }
+
     parsed = parseSafeStartupCommand(server.startupCommand, server.runtime);
 
     if (parsed.npmScriptName) {
@@ -1749,6 +2514,7 @@ export async function startServerProcess(serverId: string): Promise<ServerRuntim
 
 export async function stopServerProcess(serverId: string, forceKill = false): Promise<ServerRuntimeMetrics> {
   const state = getOrCreateState(serverId);
+  clearThrottleTimerAndResume(state);
 
   if (state.installChild) {
     state.manualStop = true;
@@ -1872,6 +2638,29 @@ export async function stopServerProcess(serverId: string, forceKill = false): Pr
   return getServerMetrics(serverId);
 }
 
+export function cleanupDeletedServerProcess(serverId: string): void {
+  const map = getProcessMap();
+  const state = map.get(serverId);
+  if (state) {
+    state.manualStop = true;
+    clearThrottleTimerAndResume(state);
+    cleanupNetMonitor(state);
+    if (state.installChild) {
+      killProcessTree(state.installChild, 'SIGKILL');
+      state.installChild = null;
+    }
+    if (state.child) {
+      killProcessTree(state.child, 'SIGKILL');
+      state.child = null;
+    }
+    map.delete(serverId);
+  }
+  const emitter = getEmitter();
+  emitter.removeAllListeners(`log:${serverId}`);
+  emitter.removeAllListeners(`status:${serverId}`);
+  emitter.removeAllListeners(`clear:${serverId}`);
+}
+
 export async function restartServerProcess(serverId: string): Promise<ServerRuntimeMetrics> {
   const state = getOrCreateState(serverId);
   if (state.child || state.installChild) {
@@ -1887,6 +2676,9 @@ export async function sendCommandToServer(
   const server = getServerById(serverId);
   if (!server) {
     throw new Error('Server tidak ditemukan.');
+  }
+  if (server.suspended) {
+    throw new Error('Server sedang disuspend oleh administrator.');
   }
 
   const state = getOrCreateState(serverId);

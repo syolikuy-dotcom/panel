@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { hashPassword, toPublicUser } from '@/lib/auth';
-import { createUserByAdmin, listAllServers, listAllUsers } from '@/lib/db';
+import { createUserByAdmin, listAllServers, listAllUsers, recordAuditLog } from '@/lib/db';
 import { requireAdmin } from '@/lib/guards';
+import { getClientIp } from '@/lib/rate-limit';
 import { validateEmail } from '@/lib/security';
+import { unwrapTransportBody } from '@/lib/transport';
 import type { AdminUserSummary, UserRole } from '@/lib/types';
 
 export async function GET(req: NextRequest) {
@@ -30,7 +32,7 @@ export async function POST(req: NextRequest) {
   if (adminCheck.error) return adminCheck.error;
 
   try {
-    const body = (await req.json()) as Record<string, unknown>;
+    const body = unwrapTransportBody(await req.json());
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return NextResponse.json({ error: 'Payload tidak valid.' }, { status: 400 });
     }
@@ -55,6 +57,16 @@ export async function POST(req: NextRequest) {
     const role: UserRole = body.role === 'admin' ? 'admin' : 'user';
     const passwordHash = hashPassword(password);
     const created = await createUserByAdmin({ name, email, passwordHash, role });
+
+    await recordAuditLog({
+      actorId: adminCheck.user.id,
+      actorEmail: adminCheck.user.email,
+      actorName: adminCheck.user.name,
+      category: 'admin',
+      action: 'admin.user.create',
+      detail: `Menambahkan akun ${created.email} (${created.role})`,
+      ip: getClientIp(req),
+    });
 
     return NextResponse.json(
       { user: { ...toPublicUser(created), serverCount: 0 } satisfies AdminUserSummary },

@@ -95,12 +95,32 @@ export function ServerCardsSkeleton({ count = 3 }: { count?: number }) {
 
 export function DashboardContentSkeleton() {
   return (
-    <div className="space-y-6" role="status" aria-label="Memuat dashboard server">
+    <div className="space-y-6 pb-8" role="status" aria-label="Memuat dashboard server">
       <span className="sr-only">Memuat dashboard server...</span>
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3" aria-hidden="true">
-        <ShimmerBlock className="h-9 w-full sm:max-w-sm rounded" />
-        <ShimmerBlock className="h-9 w-full sm:w-64 rounded" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" aria-hidden="true">
+        {[0, 1, 2, 3].map((i) => (
+          <div
+            key={i}
+            className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800/90 rounded-lg px-4 py-3 space-y-2"
+          >
+            <ShimmerBlock className="h-3 w-24" />
+            <ShimmerBlock className="h-6 w-16" />
+            <ShimmerBlock className="h-3 w-28" />
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3" aria-hidden="true">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1">
+          <ShimmerBlock className="h-9 w-full sm:max-w-xs rounded-md" />
+          <ShimmerBlock className="h-9 w-full sm:w-52 rounded-md" />
+          <ShimmerBlock className="h-9 w-full sm:w-64 rounded-md" />
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <ShimmerBlock className="h-9 w-36 rounded-md" />
+          <ShimmerBlock className="h-9 w-18 rounded-md" />
+        </div>
       </div>
 
       <ServerCardsSkeleton count={3} />
@@ -117,6 +137,16 @@ export function HostRouteSkeleton() {
         <ShimmerBlock className="h-3.5 w-52" />
       </div>
       <HostStatsSkeleton />
+      <div
+        className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg p-3.5 sm:p-4 space-y-3"
+        aria-hidden="true"
+      >
+        <div className="flex items-center justify-between gap-2 pb-2 border-b border-zinc-200 dark:border-zinc-800">
+          <ShimmerBlock className="h-3.5 w-44" />
+          <ShimmerBlock className="h-3 w-28" />
+        </div>
+        <ShimmerBlock className="h-[190px] w-full rounded-md" />
+      </div>
     </div>
   );
 }
@@ -202,27 +232,57 @@ export function FileEditorSkeleton() {
   );
 }
 
+export function SecurityRouteSkeleton() {
+  return (
+    <div className="space-y-6 pb-12" role="status" aria-label="Memuat pusat keamanan">
+      <span className="sr-only">Memuat pusat keamanan...</span>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-zinc-200 dark:border-zinc-800" aria-hidden="true">
+        <div className="space-y-1.5">
+          <ShimmerBlock className="h-3 w-32" />
+          <ShimmerBlock className="h-6 w-48" />
+        </div>
+        <ShimmerBlock className="h-9 w-40 rounded-md" />
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" aria-hidden="true">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg p-3.5 space-y-2">
+            <ShimmerBlock className="h-3 w-24" />
+            <ShimmerBlock className="h-6 w-20" />
+            <ShimmerBlock className="h-3 w-36" />
+          </div>
+        ))}
+      </div>
+      <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg p-4 space-y-3" aria-hidden="true">
+        <ShimmerBlock className="h-4 w-44" />
+        <ShimmerBlock className="h-24 w-full rounded-md" />
+      </div>
+    </div>
+  );
+}
+
 export function ServerWorkspaceSkeleton({
   tab = 'console',
 }: {
-  tab?: 'console' | 'files' | 'settings';
+  tab?: 'console' | 'files' | 'databases' | 'backups' | 'schedules' | 'users' | 'activity' | 'settings';
 }) {
   return (
     <div className="space-y-5 sm:space-y-6" role="status" aria-label="Memuat workspace server">
       <span className="sr-only">Memuat workspace server...</span>
 
       <div
-        className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-zinc-200 dark:border-zinc-800"
+        className="flex flex-col md:flex-row md:items-end justify-between gap-3 pb-4 border-b border-zinc-200 dark:border-zinc-800"
         aria-hidden="true"
       >
         <div className="space-y-1.5">
-          <ShimmerBlock className="h-3 w-32" />
+          <ShimmerBlock className="h-3 w-44" />
           <ShimmerBlock className="h-6 w-48" />
         </div>
-        <div className="flex lg:hidden items-center gap-1.5">
-          <ShimmerBlock className="h-7 w-16 rounded" />
-          <ShimmerBlock className="h-7 w-24 rounded" />
-          <ShimmerBlock className="h-7 w-20 rounded" />
+        <div className="flex items-center gap-1.5 overflow-x-auto">
+          <ShimmerBlock className="h-9 w-20 rounded-md" />
+          <ShimmerBlock className="h-9 w-24 rounded-md" />
+          <ShimmerBlock className="h-9 w-20 rounded-md" />
+          <ShimmerBlock className="h-9 w-20 rounded-md" />
+          <ShimmerBlock className="h-9 w-24 rounded-md" />
         </div>
       </div>
 
@@ -357,11 +417,38 @@ export function ServerWorkspaceSkeleton({
           </div>
         </div>
       )}
+      {(tab === 'databases' || tab === 'backups' || tab === 'schedules' || tab === 'users' || tab === 'activity') && (
+        <div className="space-y-4 max-w-5xl mx-auto pb-10" aria-hidden="true">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg p-3.5 space-y-2"
+              >
+                <ShimmerBlock className="h-3 w-20" />
+                <ShimmerBlock className="h-5 w-16" />
+                <ShimmerBlock className="h-3 w-28" />
+              </div>
+            ))}
+          </div>
+          <div className="border border-zinc-200 dark:border-zinc-800 rounded-lg p-4 space-y-3 bg-white dark:bg-[#0c0c0e]">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="flex items-center justify-between gap-3 py-2 border-b last:border-b-0 border-zinc-100 dark:border-zinc-800/70">
+                <div className="space-y-1.5 flex-1">
+                  <ShimmerBlock className="h-3.5 w-44" />
+                  <ShimmerBlock className="h-3 w-64 max-w-full" />
+                </div>
+                <ShimmerBlock className="h-8 w-24 rounded-md shrink-0" />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-export function AdminTableSkeleton({ section = 'users' }: { section?: 'users' | 'servers' }) {
+export function AdminTableSkeleton({ section = 'users' }: { section?: 'users' | 'servers' | 'api' }) {
   return (
     <div aria-hidden="true">
       <div className="md:hidden divide-y divide-zinc-100 dark:divide-zinc-800/70">
@@ -463,7 +550,7 @@ export function AdminTableSkeleton({ section = 'users' }: { section?: 'users' | 
   );
 }
 
-export function AdminRouteSkeleton({ section = 'users' }: { section?: 'users' | 'servers' }) {
+export function AdminRouteSkeleton({ section = 'users' }: { section?: 'users' | 'servers' | 'api' }) {
   return (
     <div className="space-y-6 pb-12" role="status" aria-label="Memuat panel admin">
       <span className="sr-only">Memuat panel admin...</span>
@@ -512,9 +599,9 @@ export function WorkspaceBootSkeleton({
   serverTab = 'console',
   adminSection = 'users',
 }: {
-  routeKind?: 'dashboard' | 'server' | 'admin' | 'host';
-  serverTab?: 'console' | 'files' | 'settings';
-  adminSection?: 'users' | 'servers';
+  routeKind?: 'dashboard' | 'server' | 'admin' | 'host' | 'security';
+  serverTab?: 'console' | 'files' | 'databases' | 'backups' | 'schedules' | 'users' | 'activity' | 'settings';
+  adminSection?: 'users' | 'servers' | 'api';
 }) {
   return (
     <div
@@ -537,6 +624,7 @@ export function WorkspaceBootSkeleton({
             <ShimmerBlock className="h-3 w-24 mx-3 mb-2" />
             <ShimmerBlock className="h-9 w-full rounded" />
             <ShimmerBlock className="h-9 w-full rounded" />
+            <ShimmerBlock className="h-9 w-full rounded" />
             {routeKind === 'admin' && (
               <>
                 <ShimmerBlock className="h-9 w-full rounded" />
@@ -548,6 +636,7 @@ export function WorkspaceBootSkeleton({
           {routeKind === 'server' && (
             <div className="space-y-1.5 pt-2 border-t border-zinc-200 dark:border-zinc-800">
               <ShimmerBlock className="h-3 w-28 mx-3 mb-2" />
+              <ShimmerBlock className="h-9 w-full rounded" />
               <ShimmerBlock className="h-9 w-full rounded" />
               <ShimmerBlock className="h-9 w-full rounded" />
               <ShimmerBlock className="h-9 w-full rounded" />
@@ -586,6 +675,8 @@ export function WorkspaceBootSkeleton({
             <AdminRouteSkeleton section={adminSection} />
           ) : routeKind === 'host' ? (
             <HostRouteSkeleton />
+          ) : routeKind === 'security' ? (
+            <SecurityRouteSkeleton />
           ) : (
             <DashboardContentSkeleton />
           )}

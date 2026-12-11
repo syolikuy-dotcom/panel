@@ -21,15 +21,22 @@ import {
   indentOnInput,
   syntaxHighlighting,
 } from '@codemirror/language';
-import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
+import { highlightSelectionMatches, openSearchPanel, searchKeymap } from '@codemirror/search';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { resolveCodeLanguage } from '@/lib/code-language';
+
+export interface CodeEditorHandle {
+  openSearch: () => void;
+}
 
 interface CodeEditorProps {
   filename: string;
   value: string;
   onChange: (nextValue: string) => void;
   onSave?: () => void;
+  onStatsChange?: (stats: { lines: number; chars: number }) => void;
+  editorActionRef?: React.MutableRefObject<CodeEditorHandle | null>;
+  wordWrap?: boolean;
   readOnly?: boolean;
 }
 
@@ -104,6 +111,9 @@ export default function CodeEditor({
   value,
   onChange,
   onSave,
+  onStatsChange,
+  editorActionRef,
+  wordWrap = false,
   readOnly = false,
 }: CodeEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -111,9 +121,11 @@ export default function CodeEditor({
   const languageCompartmentRef = useRef(new Compartment());
   const readOnlyCompartmentRef = useRef(new Compartment());
   const labelCompartmentRef = useRef(new Compartment());
+  const wrapCompartmentRef = useRef(new Compartment());
 
   const onChangeRef = useRef(onChange);
   const onSaveRef = useRef(onSave);
+  const onStatsRef = useRef(onStatsChange);
   const latestValueRef = useRef(value);
 
   useEffect(() => {
@@ -123,6 +135,10 @@ export default function CodeEditor({
   useEffect(() => {
     onSaveRef.current = onSave;
   }, [onSave]);
+
+  useEffect(() => {
+    onStatsRef.current = onStatsChange;
+  }, [onStatsChange]);
 
   useEffect(() => {
     latestValueRef.current = value;
@@ -135,6 +151,7 @@ export default function CodeEditor({
     const langComp = languageCompartmentRef.current;
     const readOnlyComp = readOnlyCompartmentRef.current;
     const labelComp = labelCompartmentRef.current;
+    const wrapComp = wrapCompartmentRef.current;
 
     const state = EditorState.create({
       doc: latestValueRef.current,
@@ -157,6 +174,7 @@ export default function CodeEditor({
         langComp.of([]),
         readOnlyComp.of([]),
         labelComp.of([]),
+        wrapComp.of([]),
         keymap.of([
           {
             key: 'Mod-s',
@@ -177,6 +195,10 @@ export default function CodeEditor({
             const nextDoc = update.state.doc.toString();
             latestValueRef.current = nextDoc;
             onChangeRef.current(nextDoc);
+            onStatsRef.current?.({
+              lines: update.state.doc.lines,
+              chars: update.state.doc.length,
+            });
           }
         }),
       ],
@@ -188,11 +210,30 @@ export default function CodeEditor({
     });
     viewRef.current = view;
 
+    onStatsRef.current?.({
+      lines: state.doc.lines,
+      chars: state.doc.length,
+    });
+
+    if (editorActionRef) {
+      editorActionRef.current = {
+        openSearch: () => {
+          const activeView = viewRef.current;
+          if (!activeView) return;
+          activeView.focus();
+          openSearchPanel(activeView);
+        },
+      };
+    }
+
     return () => {
+      if (editorActionRef) {
+        editorActionRef.current = null;
+      }
       viewRef.current = null;
       view.destroy();
     };
-  }, []);
+  }, [editorActionRef]);
 
   useEffect(() => {
     const view = viewRef.current;
@@ -260,12 +301,24 @@ export default function CodeEditor({
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
+    view.dispatch({
+      effects: wrapCompartmentRef.current.reconfigure(wordWrap ? EditorView.lineWrapping : []),
+    });
+  }, [wordWrap]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
     const currentDoc = view.state.doc.toString();
     if (value !== currentDoc) {
       view.dispatch({
         changes: { from: 0, to: currentDoc.length, insert: value },
       });
       latestValueRef.current = value;
+      onStatsRef.current?.({
+        lines: view.state.doc.lines,
+        chars: view.state.doc.length,
+      });
     }
   }, [value]);
 

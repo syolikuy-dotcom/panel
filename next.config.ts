@@ -4,17 +4,39 @@ import path from 'node:path';
 
 export default function createNextConfig(phase: string): NextConfig {
   return {
-    ...(process.env.NEXT_OUTPUT_STANDALONE === 'true' ? { output: 'standalone' as const } : {}),
+    output: 'standalone',
     outputFileTracingRoot: path.resolve(process.cwd()),
     distDir: phase === PHASE_DEVELOPMENT_SERVER ? '.next-dev' : '.next',
     reactStrictMode: true,
+    poweredByHeader: false,
     eslint: {
       ignoreDuringBuilds: true,
     },
     typescript: {
       ignoreBuildErrors: false,
     },
-
+    async headers() {
+      return [
+        {
+          source: '/:path*',
+          headers: [
+            { key: 'X-Content-Type-Options', value: 'nosniff' },
+            { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+            { key: 'X-DNS-Prefetch-Control', value: 'off' },
+            {
+              key: 'Permissions-Policy',
+              value: 'camera=(), microphone=(), geolocation=(), payment=()',
+            },
+          ],
+        },
+        {
+          source: '/api/:path*',
+          headers: [
+            { key: 'Cache-Control', value: 'no-store, max-age=0' },
+          ],
+        },
+      ];
+    },
     images: {
       remotePatterns: [
         {

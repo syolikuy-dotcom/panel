@@ -1,14 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { toPublicUser } from '@/lib/auth';
 import {
+  getEffectiveServerAccess,
+  getServerById,
   getUserById,
   listAllServers,
   listAllUsers,
   listServersForUser,
+  listUserApiKeys,
 } from '@/lib/db';
 import { getHostInfo, getServerMetrics } from '@/lib/processes';
-import { subscribeFilesChanged, subscribeWorkspaceEvents } from '@/lib/events';
+import {
+  subscribeDomainChanged,
+  subscribeFilesChanged,
+  subscribeWorkspaceEvents,
+} from '@/lib/events';
 import { requireAuth } from '@/lib/guards';
+import { ensureSchedulerStarted } from '@/lib/scheduler';
 import type {
   AdminServerSummary,
   AdminUserSummary,
@@ -18,8 +26,10 @@ import type {
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  const auth = requireAuth(req);
+  const auth = requireAuth(req, 'servers:read');
   if (auth.error) return auth.error;
+
+  ensureSchedulerStarted();
 
   const scope = req.nextUrl.searchParams.get('scope') === 'admin' ? 'admin' : 'workspace';
   if (scope === 'admin' && auth.user.role !== 'admin') {
@@ -30,9 +40,13 @@ export async function GET(req: NextRequest) {
   }
 
   const userId = auth.user.id;
+  const expectedTokenVersion = auth.user.tokenVersion ?? 1;
+  const authMethod = auth.authMethod;
+  const apiKeyId = auth.apiKeyId;
   const encoder = new TextEncoder();
   let unsubscribe: (() => void) | null = null;
   let unsubscribeFiles: (() => void) | null = null;
+  let unsubscribeDomain: (() => void) | null = null;
   let metricsTimer: ReturnType<typeof setInterval> | null = null;
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
   let closed = false;
@@ -47,6 +61,10 @@ export async function GET(req: NextRequest) {
     if (unsubscribeFiles) {
       unsubscribeFiles();
       unsubscribeFiles = null;
+    }
+    if (unsubscribeDomain) {
+      unsubscribeDomain();
+      unsubscribeDomain = null;
     }
     if (metricsTimer) {
       clearInterval(metricsTimer);
@@ -65,7 +83,6 @@ export async function GET(req: NextRequest) {
         try {
           controller.close();
         } catch {
-
         }
         return;
       }
@@ -86,8 +103,28 @@ export async function GET(req: NextRequest) {
       const pushSnapshot = () => {
         if (closed) return;
         const freshUser = getUserById(userId);
-        if (!freshUser) {
-          sendEvent('auth-error', { status: 401, error: 'Sesi tidak valid.' });
+        if (
+          !freshUser ||
+          (authMethod === 'session' && (freshUser.tokenVersion ?? 1) !== expectedTokenVersion) ||
+          (authMethod === 'api_key' &&
+            apiKeyId &&
+            !listUserApiKeys(userId).some((k) => k.id === apiKeyId))
+        ) {
+          sendEvent('auth-error', { status: 401, error: 'Sesi atau API key tidak lagi valid.' });
+          cleanup();
+          try {
+            controller.close();
+          } catch {
+          }
+          return;
+        }
+        if (freshUser.suspended) {
+          sendEvent('auth-error', {
+            status: 403,
+            error: `Akun Anda telah disuspend oleh administrator${
+              freshUser.suspendedReason ? `: ${freshUser.suspendedReason}` : '.'
+            }`,
+          });
           cleanup();
           try {
             controller.close();
@@ -145,11 +182,19 @@ export async function GET(req: NextRequest) {
           return;
         }
 
+        const users = listAllUsers();
+        const userMap = new Map(users.map((u) => [u.id, u]));
         const userServers = listServersForUser(freshUser.id, freshUser.role);
-        const enrichedServers: ServerWithMetrics[] = userServers.map((srv) => ({
-          ...srv,
-          metrics: getServerMetrics(srv.id),
-        }));
+        const enrichedServers: ServerWithMetrics[] = userServers.map((srv) => {
+          const effective = getEffectiveServerAccess(freshUser, srv);
+          return {
+            ...srv,
+            metrics: getServerMetrics(srv.id),
+            accessRole: effective.accessRole,
+            permissions: effective.permissions,
+            ownerName: userMap.get(srv.ownerId)?.name,
+          };
+        });
 
         sendEvent('snapshot', {
           user: toPublicUser(freshUser),
@@ -173,15 +218,47 @@ export async function GET(req: NextRequest) {
         unsubscribeFiles = subscribeFilesChanged((changedServerId) => {
           if (closed) return;
           const freshUser = getUserById(userId);
-          if (!freshUser) return;
-          const allowed =
-            freshUser.role === 'admin' ||
-            listServersForUser(freshUser.id, freshUser.role).some((s) => s.id === changedServerId);
-          if (allowed) {
+          if (!freshUser || freshUser.suspended) return;
+          const srv = getServerById(changedServerId);
+          if (!srv) return;
+          if (getEffectiveServerAccess(freshUser, srv).allowed) {
             sendEvent('files-changed', { serverId: changedServerId });
           }
         });
       }
+
+      unsubscribeDomain = subscribeDomainChanged((detail) => {
+        if (closed) return;
+        const freshUser = getUserById(userId);
+        if (!freshUser || freshUser.suspended) return;
+
+        if (scope === 'admin') {
+          if (freshUser.role !== 'admin') return;
+          if (detail.scope === 'admin' || detail.scope === 'security') {
+            sendEvent('domain-changed', {
+              domain: detail.domain,
+              serverId: detail.serverId,
+            });
+          }
+          return;
+        }
+
+        if (detail.scope === 'security') {
+          sendEvent('domain-changed', { domain: detail.domain });
+          return;
+        }
+
+        if (detail.scope === 'server' && detail.serverId) {
+          const srv = getServerById(detail.serverId);
+          if (!srv) return;
+          if (getEffectiveServerAccess(freshUser, srv).allowed) {
+            sendEvent('domain-changed', {
+              serverId: detail.serverId,
+              domain: detail.domain,
+            });
+          }
+        }
+      });
 
       metricsTimer = setInterval(() => {
         pushSnapshot();
