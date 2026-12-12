@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'motion/react';
-import { Eye, EyeOff, Mail } from 'lucide-react';
+import { Eye, EyeOff, Globe, Mail, ShieldCheck } from 'lucide-react';
 import { apiFetch, setAuthToken } from '@/lib/api';
 import {
   ACCENT_PRESETS,
@@ -15,6 +15,7 @@ import {
 } from '@/lib/theme';
 import { wrapTransportBody } from '@/lib/transport';
 import { showErrorAlert, showSuccessToast } from '@/lib/alerts';
+import TurnstileWidget from './turnstile-widget';
 import {
   ZhIconBrandLogo,
   ZhIconClock,
@@ -30,6 +31,9 @@ import type { PublicUser } from '@/lib/types';
 
 interface AuthScreenProps {
   initialMode?: 'login' | 'register';
+  turnstileSiteKey?: string;
+  turnstileRequired?: boolean;
+  panelDomain?: string;
   onAuthenticated?: (user: PublicUser) => void;
 }
 
@@ -61,6 +65,9 @@ function getPasswordStrength(pw: string): { score: number; label: string; colorC
 
 export default function AuthScreen({
   initialMode = 'login',
+  turnstileSiteKey = '',
+  turnstileRequired = false,
+  panelDomain = 'panel.wanspace.biz.id',
   onAuthenticated,
 }: AuthScreenProps) {
   const router = useRouter();
@@ -73,8 +80,11 @@ export default function AuthScreen({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetCounter, setTurnstileResetCounter] = useState(0);
 
   const strength = useMemo(() => getPasswordStrength(password), [password]);
+  const turnstileActive = Boolean(turnstileSiteKey);
 
   useEffect(() => {
     const safeNext = getSafeNextPath();
@@ -111,10 +121,22 @@ export default function AuthScreen({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+
+    if ((turnstileActive || turnstileRequired) && !turnstileToken) {
+      await showErrorAlert(
+        'Verifikasi Keamanan Diperlukan',
+        'Selesaikan verifikasi Cloudflare Turnstile terlebih dahulu sebelum melanjutkan.'
+      );
+      return;
+    }
+
     setLoading(true);
     try {
       const endpoint = mode === 'login' ? '/api/auth/login' : '/api/auth/register';
-      const payload = mode === 'login' ? { email, password } : { name, email, password };
+      const payload =
+        mode === 'login'
+          ? { email, password, ...(turnstileToken ? { turnstileToken } : {}) }
+          : { name, email, password, ...(turnstileToken ? { turnstileToken } : {}) };
 
       const data = await apiFetch<{ user: PublicUser; token: string }>(endpoint, {
         method: 'POST',
@@ -123,7 +145,7 @@ export default function AuthScreen({
       setAuthToken(data.token);
       void showSuccessToast(
         mode === 'login' ? 'Berhasil masuk' : 'Akun berhasil dibuat',
-        `Selamat datang, ${data.user.name}`
+        `Selamat datang di WanSpace, ${data.user.name}`
       );
       if (onAuthenticated) {
         onAuthenticated(data.user);
@@ -131,6 +153,8 @@ export default function AuthScreen({
         router.replace(getSafeNextPath());
       }
     } catch (err) {
+      setTurnstileToken('');
+      setTurnstileResetCounter((c) => c + 1);
       await showErrorAlert(
         mode === 'login' ? 'Gagal Masuk' : 'Gagal Mendaftar',
         err instanceof Error ? err.message : 'Autentikasi gagal.'
@@ -145,11 +169,16 @@ export default function AuthScreen({
   return (
     <div className="min-h-dvh text-[var(--text)] flex flex-col justify-between px-4 py-5">
       <header className="max-w-md w-full mx-auto flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="zh-qi !w-9 !h-9 !rounded-[12px] bg-[rgb(var(--acc))] text-[var(--ink)]">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="zh-qi !w-9 !h-9 !rounded-[12px] bg-[rgb(var(--acc))] text-[var(--ink)] shrink-0">
             <ZhIconBrandLogo className="w-5 h-5" />
           </span>
-          <span className="text-lg font-bold tracking-tight">cmnty</span>
+          <div className="leading-none min-w-0">
+            <div className="text-[18px] font-bold tracking-tight truncate">WanSpace</div>
+            <div className="text-[10.5px] font-mono font-semibold text-[var(--dim)] truncate mt-0.5">
+              {panelDomain}
+            </div>
+          </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -184,74 +213,51 @@ export default function AuthScreen({
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-        className="max-w-md w-full mx-auto my-auto py-8 flex flex-col items-center"
+        className="max-w-md w-full mx-auto my-auto py-7 flex flex-col items-center"
       >
-        <div className="zh-logo mb-6">
+        <div className="zh-logo mb-5">
           <ZhIconBrandLogo className="w-12 h-12" />
         </div>
 
         <div className="text-center mb-5">
-          <h1 className="text-[30px] sm:text-[34px] font-bold tracking-[-0.04em] leading-tight">
-            {mode === 'login' ? 'Masuk ke Panel' : 'Buat Akun Baru'}
+          <h1 className="text-[28px] sm:text-[32px] font-bold tracking-[-0.04em] leading-tight">
+            {mode === 'login' ? 'Masuk ke WanSpace' : 'Buat Akun WanSpace'}
           </h1>
-          <p className="text-[14px] text-[var(--dim)] mt-1.5 max-w-sm mx-auto">
+          <p className="text-[13.5px] text-[var(--dim)] mt-1.5 max-w-sm mx-auto">
             {mode === 'login'
-              ? 'Kelola server Node.js & Python, konsol real-time, file, dan jadwal otomatis.'
-              : 'Daftar untuk mulai mengelola instance server. Akun pertama otomatis menjadi admin.'}
+              ? 'Kelola instance Node.js & Python, konsol live, file manager, dan jadwal otomatis.'
+              : 'Daftarkan akun untuk mulai mengelola server. Akun pertama otomatis menjadi administrator.'}
           </p>
         </div>
 
         <div className="flex flex-wrap justify-center gap-2 mb-6">
-          <span className="zh-chip !h-8 !text-[12px] pointer-events-none">
+          <span className="zh-chip !h-8 !text-[11.5px] pointer-events-none">
             <ZhIconServer className="w-3.5 h-3.5 text-[var(--ok)]" />
             Node.js &amp; Python
           </span>
-          <span className="zh-chip !h-8 !text-[12px] pointer-events-none">
+          <span className="zh-chip !h-8 !text-[11.5px] pointer-events-none">
             <ZhIconTerminal className="w-3.5 h-3.5 text-[var(--blue)]" />
             Console Live
           </span>
-          <span className="zh-chip !h-8 !text-[12px] pointer-events-none">
+          <span className="zh-chip !h-8 !text-[11.5px] pointer-events-none">
             <ZhIconFile className="w-3.5 h-3.5 text-[var(--yellow)]" />
             File Manager
           </span>
-          <span className="zh-chip !h-8 !text-[12px] pointer-events-none">
+          <span className="zh-chip !h-8 !text-[11.5px] pointer-events-none">
             <ZhIconClock className="w-3.5 h-3.5 text-[var(--pink)]" />
             Jadwal
           </span>
         </div>
 
         <div className="zh-card-lg w-full p-5 sm:p-6">
-          <div
-            className="zh-seg w-full grid grid-cols-2 mb-5"
-            role="tablist"
-            aria-label="Mode autentikasi"
-          >
-            <Link
-              href="/login"
-              onClick={(e) => navigateAuthMode('/login', e)}
-              role="tab"
-              aria-selected={mode === 'login'}
-              className={`min-h-[38px] rounded-[12px] text-[13px] font-bold flex items-center justify-center transition-all ${
-                mode === 'login'
-                  ? 'bg-[rgb(var(--acc))] text-[var(--me-t)] shadow-[0_2px_0_var(--ink)] border-[2px] border-[var(--ink)]'
-                  : 'text-[var(--dim)] hover:text-[var(--text)]'
-              }`}
-            >
-              Masuk
-            </Link>
-            <Link
-              href="/register"
-              onClick={(e) => navigateAuthMode('/register', e)}
-              role="tab"
-              aria-selected={mode === 'register'}
-              className={`min-h-[38px] rounded-[12px] text-[13px] font-bold flex items-center justify-center transition-all ${
-                mode === 'register'
-                  ? 'bg-[rgb(var(--acc))] text-[var(--me-t)] shadow-[0_2px_0_var(--ink)] border-[2px] border-[var(--ink)]'
-                  : 'text-[var(--dim)] hover:text-[var(--text)]'
-              }`}
-            >
-              Daftar Akun
-            </Link>
+          <div className="flex items-center justify-between gap-2 pb-3.5 mb-4 border-b-[2px] border-dashed border-[rgb(var(--wpc)/0.16)]">
+            <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--dim)]">
+              {mode === 'login' ? 'Autentikasi Panel' : 'Registrasi Akun Baru'}
+            </span>
+            <span className="zh-tag card2 font-mono inline-flex items-center gap-1">
+              <ShieldCheck className="w-3 h-3 text-[var(--ok)]" />
+              <span>SSL / Protected</span>
+            </span>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -270,6 +276,8 @@ export default function AuthScreen({
                     type="text"
                     required
                     minLength={2}
+                    maxLength={60}
+                    autoComplete="name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Masukkan nama lengkap"
@@ -292,9 +300,10 @@ export default function AuthScreen({
                   id="auth-email"
                   type="email"
                   required
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="nama@domain.com"
+                  placeholder="nama@email.com"
                   className="zh-inp !pl-10"
                 />
               </div>
@@ -314,6 +323,8 @@ export default function AuthScreen({
                   type={showPassword ? 'text' : 'password'}
                   required
                   minLength={6}
+                  maxLength={128}
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Minimal 6 karakter"
@@ -349,20 +360,64 @@ export default function AuthScreen({
               )}
             </div>
 
-            <button type="submit" disabled={loading} className="zh-btn w-full !h-12 !text-[15px]">
+            <TurnstileWidget
+              siteKey={turnstileSiteKey}
+              requiredByServer={turnstileRequired}
+              theme={isDark ? 'dark' : 'light'}
+              action={mode}
+              resetTrigger={turnstileResetCounter}
+              onTokenChange={setTurnstileToken}
+            />
+
+            <button
+              type="submit"
+              disabled={loading || ((turnstileActive || turnstileRequired) && !turnstileToken)}
+              className="zh-btn w-full !h-12 !text-[15px]"
+            >
               {loading
                 ? 'Memproses...'
                 : mode === 'login'
-                ? 'Masuk ke Panel'
+                ? 'Masuk ke WanSpace'
                 : 'Buat Akun Sekarang'}
             </button>
           </form>
+
+          <div className="mt-5 pt-4 border-t-[2px] border-dashed border-[rgb(var(--wpc)/0.16)] text-center text-[13px] font-semibold text-[var(--dim)]">
+            {mode === 'login' ? (
+              <>
+                Belum punya akun?{' '}
+                <Link
+                  href="/register"
+                  onClick={(e) => navigateAuthMode('/register', e)}
+                  className="font-bold text-[var(--text)] underline decoration-[rgb(var(--acc))] decoration-2 underline-offset-4 hover:text-[var(--ok)] transition-colors"
+                >
+                  Daftar akun
+                </Link>
+              </>
+            ) : (
+              <>
+                Sudah punya akun?{' '}
+                <Link
+                  href="/login"
+                  onClick={(e) => navigateAuthMode('/login', e)}
+                  className="font-bold text-[var(--text)] underline decoration-[rgb(var(--acc))] decoration-2 underline-offset-4 hover:text-[var(--ok)] transition-colors"
+                >
+                  Masuk sekarang
+                </Link>
+              </>
+            )}
+          </div>
         </div>
       </motion.main>
 
-      <footer className="max-w-md w-full mx-auto pt-2 text-[12px] font-semibold text-[var(--dim)] flex items-center justify-between">
-        <span>Self-hosted Server Panel</span>
-        <span className="font-mono font-bold text-[var(--text)]">cmnty</span>
+      <footer className="max-w-md w-full mx-auto pt-2 text-[11.5px] font-semibold text-[var(--dim)] flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 font-mono">
+          <Globe className="w-3.5 h-3.5 text-[var(--ok)]" />
+          <span>{panelDomain}</span>
+        </span>
+        <span>
+          Powered by <span className="font-mono font-bold text-[var(--text)]">cmnty</span>
+        </span>
       </footer>
     </div>
   );

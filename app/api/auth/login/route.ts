@@ -4,6 +4,7 @@ import { getUserByEmail, recordAuditLog, recordUserLoginTime } from '@/lib/db';
 import { checkRateLimit, getClientIp, recordRateLimitAttempt, resetRateLimit } from '@/lib/rate-limit';
 import { validateEmail } from '@/lib/security';
 import { unwrapTransportBody } from '@/lib/transport';
+import { verifyTurnstileToken } from '@/lib/turnstile';
 
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 const LOGIN_BLOCK_MS = 5 * 60 * 1000;
@@ -30,7 +31,41 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Payload tidak valid.' }, { status: 400 });
     }
 
-    const rawEmail = typeof body.email === 'string' ? body.email : '';
+    const bodyRecord = body as Record<string, unknown>;
+    const turnstileToken =
+      typeof bodyRecord.turnstileToken === 'string'
+        ? bodyRecord.turnstileToken
+        : typeof bodyRecord['cf-turnstile-response'] === 'string'
+        ? bodyRecord['cf-turnstile-response']
+        : '';
+
+    const turnstileCheck = await verifyTurnstileToken({
+      token: turnstileToken,
+      remoteIp: ip,
+      expectedAction: 'login',
+    });
+
+    if (!turnstileCheck.ok) {
+      recordRateLimitAttempt(ipKey, 'login_turnstile', MAX_IP_ATTEMPTS, LOGIN_WINDOW_MS, LOGIN_BLOCK_MS);
+      await recordAuditLog({
+        actorId: null,
+        actorEmail: typeof bodyRecord.email === 'string' ? bodyRecord.email.slice(0, 120) : 'anonymous',
+        actorName: 'Cloudflare Turnstile',
+        category: 'security',
+        action: 'auth.turnstile_failed',
+        detail: `Verifikasi bot Turnstile gagal saat login (${(turnstileCheck.errorCodes || []).join(', ') || 'rejected'})`,
+        ip,
+      });
+      return NextResponse.json(
+        {
+          error: turnstileCheck.error || 'Verifikasi keamanan Cloudflare Turnstile gagal.',
+          turnstileReset: true,
+        },
+        { status: 403 }
+      );
+    }
+
+    const rawEmail = typeof bodyRecord.email === 'string' ? bodyRecord.email : '';
     const email = validateEmail(rawEmail);
     const emailKey = `login:email:${email}`;
 
@@ -39,14 +74,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error: `Akun dikunci sementara karena gagal login berulang. Coba lagi dalam ${emailStatus.retryAfterSeconds} detik.`,
+          turnstileReset: true,
         },
         { status: 429, headers: { 'Retry-After': String(emailStatus.retryAfterSeconds) } }
       );
     }
 
-    const password = typeof body.password === 'string' ? body.password : '';
+    const password = typeof bodyRecord.password === 'string' ? bodyRecord.password : '';
     if (!password) {
-      return NextResponse.json({ error: 'Password wajib diisi.' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Password wajib diisi.', turnstileReset: true },
+        { status: 400 }
+      );
     }
 
     const user = getUserByEmail(email);
@@ -76,13 +115,14 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           {
             error: `Terlalu banyak percobaan gagal. Coba lagi dalam ${nextEmailState.retryAfterSeconds} detik.`,
+            turnstileReset: true,
           },
           { status: 429, headers: { 'Retry-After': String(nextEmailState.retryAfterSeconds) } }
         );
       }
 
       return NextResponse.json(
-        { error: 'Email atau password salah.' },
+        { error: 'Email atau password salah.', turnstileReset: true },
         { status: 401 }
       );
     }
@@ -102,6 +142,7 @@ export async function POST(req: NextRequest) {
           error: `Akun Anda telah disuspend oleh administrator${
             user.suspendedReason ? `: ${user.suspendedReason}` : '.'
           }`,
+          turnstileReset: true,
         },
         { status: 403 }
       );
@@ -118,7 +159,7 @@ export async function POST(req: NextRequest) {
       actorName: user.name,
       category: 'auth',
       action: 'auth.login',
-      detail: 'Masuk ke panel dengan sesi terenkripsi',
+      detail: 'Masuk ke panel WanSpace dengan sesi terenkripsi',
       ip,
     });
 
@@ -130,6 +171,6 @@ export async function POST(req: NextRequest) {
     return res;
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Gagal masuk ke akun.';
-    return NextResponse.json({ error: message }, { status: 400 });
+    return NextResponse.json({ error: message, turnstileReset: true }, { status: 400 });
   }
 }

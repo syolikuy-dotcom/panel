@@ -554,10 +554,10 @@ export default function SecurityCenterView() {
             <pre className="p-4 pr-24 rounded-[16px] bg-[#0b1024] text-[#edf2ff] border-[2.5px] border-[var(--ink)] shadow-[var(--sh-s)] font-mono text-[11px] leading-relaxed overflow-x-auto">
               <code>
                 {docLang === 'curl'
-                  ? `# Daftar server & status (scope: servers:read)\ncurl -sS -H "Authorization: Bearer pltc_YOUR_KEY" \\\n  "https://panel.domain.com/api/client/servers"\n\n# Kirim sinyal power: start | stop | restart | kill (scope: servers:write)\ncurl -sS -X POST -H "Authorization: Bearer pltc_YOUR_KEY" \\\n  -H "Content-Type: application/json" -d '{"signal":"restart"}' \\\n  "https://panel.domain.com/api/client/servers/SERVER_ID/power"`
+                  ? `# Daftar server & status (scope: servers:read)\ncurl -sS -H "Authorization: Bearer pltc_YOUR_KEY" \\\n  "https://panel.wanspace.biz.id/api/client/servers"\n\n# Kirim sinyal power: start | stop | restart | kill (scope: servers:write)\ncurl -sS -X POST -H "Authorization: Bearer pltc_YOUR_KEY" \\\n  -H "Content-Type: application/json" -d '{"signal":"restart"}' \\\n  "https://panel.wanspace.biz.id/api/client/servers/SERVER_ID/power"`
                   : docLang === 'nodejs'
-                  ? `const headers = { Authorization: 'Bearer pltc_YOUR_KEY', 'Content-Type': 'application/json' };\n\nconst res = await fetch('https://panel.domain.com/api/client/servers/SERVER_ID/resources', { headers });\nconst { attributes } = await res.json();\nconsole.log(attributes.current_state, attributes.resources);\n\nawait fetch('https://panel.domain.com/api/client/servers/SERVER_ID/command', {\n  method: 'POST', headers, body: JSON.stringify({ command: 'status' })\n});`
-                  : `import requests\n\nheaders = {"Authorization": "Bearer pltc_YOUR_KEY"}\nr = requests.get("https://panel.domain.com/api/client/servers", headers=headers)\nprint(r.json())\n\nrequests.post(\n    "https://panel.domain.com/api/client/servers/SERVER_ID/power",\n    headers=headers,\n    json={"signal": "start"},\n)`}
+                  ? `const headers = { Authorization: 'Bearer pltc_YOUR_KEY', 'Content-Type': 'application/json' };\n\nconst res = await fetch('https://panel.wanspace.biz.id/api/client/servers/SERVER_ID/resources', { headers });\nconst { attributes } = await res.json();\nconsole.log(attributes.current_state, attributes.resources);\n\nawait fetch('https://panel.wanspace.biz.id/api/client/servers/SERVER_ID/command', {\n  method: 'POST', headers, body: JSON.stringify({ command: 'status' })\n});`
+                  : `import requests\n\nheaders = {"Authorization": "Bearer pltc_YOUR_KEY"}\nr = requests.get("https://panel.wanspace.biz.id/api/client/servers", headers=headers)\nprint(r.json())\n\nrequests.post(\n    "https://panel.wanspace.biz.id/api/client/servers/SERVER_ID/power",\n    headers=headers,\n    json={"signal": "start"},\n)`}
               </code>
             </pre>
             <button
@@ -565,10 +565,10 @@ export default function SecurityCenterView() {
               onClick={() => {
                 const snippet =
                   docLang === 'curl'
-                    ? `curl -sS -H "Authorization: Bearer pltc_YOUR_KEY" "https://panel.domain.com/api/client/servers"`
+                    ? `curl -sS -H "Authorization: Bearer pltc_YOUR_KEY" "https://panel.wanspace.biz.id/api/client/servers"`
                     : docLang === 'nodejs'
-                    ? `const res = await fetch('https://panel.domain.com/api/client/servers', { headers: { Authorization: 'Bearer pltc_YOUR_KEY' } });`
-                    : `import requests\nr = requests.get("https://panel.domain.com/api/client/servers", headers={"Authorization": "Bearer pltc_YOUR_KEY"})`;
+                    ? `const res = await fetch('https://panel.wanspace.biz.id/api/client/servers', { headers: { Authorization: 'Bearer pltc_YOUR_KEY' } });`
+                    : `import requests\nr = requests.get("https://panel.wanspace.biz.id/api/client/servers", headers={"Authorization": "Bearer pltc_YOUR_KEY"})`;
                 if (typeof navigator !== 'undefined' && navigator.clipboard) {
                   void navigator.clipboard.writeText(snippet);
                   setCopiedSnippet(true);

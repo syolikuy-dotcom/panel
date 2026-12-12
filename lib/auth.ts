@@ -233,10 +233,11 @@ export function extractSessionFromRequest(req: NextRequest): SessionPayload | nu
       const rawHost = req.headers.get('x-forwarded-host') || req.headers.get('host');
       const host = rawHost?.split(',')[0]?.trim();
       const customHeader = req.headers.get('x-requested-with');
+      const configuredHost = process.env.APP_URL ? (() => { try { return new URL(process.env.APP_URL).host; } catch { return 'panel.wanspace.biz.id'; } })() : 'panel.wanspace.biz.id';
       if (origin && host) {
         try {
           const originHost = new URL(origin).host;
-          if (originHost !== host && customHeader !== 'XMLHttpRequest') {
+          if (originHost !== host && originHost !== configuredHost && customHeader !== 'XMLHttpRequest') {
             return null;
           }
         } catch {

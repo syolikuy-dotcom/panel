@@ -90,7 +90,7 @@ export default function CommandPalette({
             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
             className="zh-card-lg w-full max-w-lg overflow-hidden bg-[var(--card)]"
           >
-            <Command label="Navigasi cepat panel cmnty" loop>
+            <Command label="Navigasi cepat panel WanSpace" loop>
               <div className="flex items-center gap-2.5 px-4 h-13 border-b-[2.5px] border-[var(--ink)] bg-[var(--card2)]">
                 <Search className="w-4 h-4 text-[var(--dim)] shrink-0" />
                 <Command.Input

@@ -268,17 +268,16 @@ export function ZhIconBrandLogo({ className = 'w-7 h-7' }: ZhIconProps) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={2.2}
+      strokeWidth={2.35}
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
       aria-hidden="true"
     >
-      <rect x="3" y="3" width="18" height="7" rx="2.5" fill="rgba(255,248,232,0.88)" />
-      <rect x="3" y="14" width="18" height="7" rx="2.5" fill="rgba(255,248,232,0.88)" />
-      <circle cx="7.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
-      <circle cx="7.5" cy="17.5" r="1" fill="currentColor" stroke="none" />
-      <path d="M12 6.5h5M12 17.5h5" />
+      <path d="M4.2 7.5L7.6 17.5L12 10.2L16.4 17.5L19.8 7.5" />
+      <circle cx="19.6" cy="4.8" r="1.65" fill="#ffdd57" stroke="currentColor" strokeWidth="1.35" />
+      <path d="M6.4 4.8C9.1 3.3 12.8 3.2 15.6 4.4" strokeOpacity="0.65" strokeWidth={1.65} />
     </svg>
   );
 }
+

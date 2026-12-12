@@ -187,7 +187,7 @@ const ConsoleLineRow = React.memo(function ConsoleLineRow({
     return (
       <div className="whitespace-pre-wrap break-words min-h-5">
         {tsPrefix}
-        <span className="text-amber-300 select-none font-semibold">[cmnty Daemon]: </span>
+        <span className="text-amber-300 select-none font-semibold">[WanSpace Daemon]: </span>
         {isCrashBanner ? (
           <JqueryHighlightedText text={line.text} defaultClass="text-rose-400 font-semibold" />
         ) : (
@@ -206,12 +206,12 @@ const ConsoleLineRow = React.memo(function ConsoleLineRow({
     );
   }
   if (line.stream === 'stderr') {
-    if (/^\[cmnty Daemon\]:?\s*/.test(line.text)) {
-      const rest = line.text.replace(/^\[cmnty Daemon\]:?\s*/, '');
+    if (/^\[(?:cmnty|WanSpace) Daemon\]:?\s*/.test(line.text)) {
+      const rest = line.text.replace(/^\[(?:cmnty|WanSpace) Daemon\]:?\s*/, '');
       return (
         <div className="whitespace-pre-wrap break-words min-h-5">
           {tsPrefix}
-          <span className="text-amber-300 select-none font-semibold">[cmnty Daemon]: </span>
+          <span className="text-amber-300 select-none font-semibold">[WanSpace Daemon]: </span>
           {renderHighlightedLogText(rest, 'text-slate-200')}
         </div>
       );
@@ -985,7 +985,7 @@ export default function ServerConsoleTab({
               <ConsoleLinesSkeleton />
             ) : logs.length === 0 ? (
               <div className="font-mono whitespace-pre-wrap break-words min-h-5 text-slate-400">
-                <span className="text-amber-300 select-none font-semibold">[cmnty Daemon]: </span>
+                <span className="text-amber-300 select-none font-semibold">[WanSpace Daemon]: </span>
                 <span>
                   {metrics.status === 'running'
                     ? 'Server marked as running...'

@@ -645,9 +645,14 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
           <span className="zh-qi !w-9 !h-9 !rounded-[12px] bg-[rgb(var(--acc))] text-[var(--ink)] group-hover:-translate-y-0.5 transition-transform">
             <ZhIconBrandLogo className="w-5 h-5" />
           </span>
-          <span className="text-[19px] font-bold tracking-[-0.03em] text-[var(--text)]">
-            cmnty
-          </span>
+          <div className="leading-none">
+            <div className="text-[18px] font-bold tracking-[-0.03em] text-[var(--text)]">
+              WanSpace
+            </div>
+            <div className="text-[10px] font-mono font-semibold text-[var(--dim)] mt-0.5">
+              panel.wanspace.biz.id
+            </div>
+          </div>
         </Link>
 
         <button
@@ -920,6 +925,13 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
           >
             <ZhIconLogout className="w-4 h-4" />
           </button>
+        </div>
+
+        <div className="pt-1.5 border-t border-dashed border-[rgb(var(--wpc)/0.16)] flex items-center justify-between gap-2 text-[10.5px] font-semibold text-[var(--dim)]">
+          <span className="font-mono truncate">WanSpace Panel</span>
+          <span className="shrink-0">
+            Powered by <span className="font-mono font-bold text-[var(--text)]">cmnty</span>
+          </span>
         </div>
       </div>
     </>

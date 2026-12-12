@@ -19,14 +19,34 @@ function getBuckets(): Map<string, BucketEntry> {
   return globalForRateLimit.__cmntyRateLimitBuckets;
 }
 
+function sanitizeIpCandidate(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim().replace(/^\[|\]$/g, '');
+  if (!trimmed || trimmed.length > 64) return null;
+  // Strip optional IPv4 :port suffix (e.g. 1.2.3.4:12345) while leaving IPv6 intact
+  const cleaned = /^\d{1,3}(?:\.\d{1,3}){3}:\d+$/.test(trimmed)
+    ? trimmed.split(':')[0]
+    : trimmed;
+  if (!/^[a-fA-F0-9:.]{3,64}$/.test(cleaned)) return null;
+  return cleaned;
+}
+
 export function getClientIp(req: NextRequest): string {
+  const cfIp = sanitizeIpCandidate(req.headers.get('cf-connecting-ip'));
+  if (cfIp) return cfIp;
+
+  const trueClientIp = sanitizeIpCandidate(req.headers.get('true-client-ip'));
+  if (trueClientIp) return trueClientIp;
+
   const xff = req.headers.get('x-forwarded-for');
   if (xff) {
-    const first = xff.split(',')[0]?.trim();
-    if (first) return first.slice(0, 64);
+    const first = sanitizeIpCandidate(xff.split(',')[0]);
+    if (first) return first;
   }
-  const realIp = req.headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp.slice(0, 64);
+
+  const realIp = sanitizeIpCandidate(req.headers.get('x-real-ip'));
+  if (realIp) return realIp;
+
   return '127.0.0.1';
 }
 

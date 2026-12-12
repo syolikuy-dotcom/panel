@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
     object: 'node',
     attributes: {
       id: 'node_local_primary',
-      name: host.hostname || 'cmnty-primary-node',
+      name: host.hostname || 'wanspace-primary-node',
       fqdn: host.primaryIp || '127.0.0.1',
       os: host.osDistro,
       kernel: host.kernel,

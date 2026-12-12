@@ -768,7 +768,7 @@ export default function AdminPanelTab({
 
   function handleExportUsersCsv() {
     downloadCsv(
-      'cmnty-users.csv',
+      'wanspace-users.csv',
       ['ID', 'Nama', 'Email', 'Role', 'Status', 'Alasan Suspend', 'Jumlah Server', 'Terdaftar'],
       filteredUsers.map((u) => [
         u.id,
@@ -786,7 +786,7 @@ export default function AdminPanelTab({
 
   function handleExportServersCsv() {
     downloadCsv(
-      'cmnty-servers.csv',
+      'wanspace-servers.csv',
       ['ID', 'Nama', 'Runtime', 'Port', 'Startup Command', 'Pemilik', 'Email Pemilik', 'Status', 'CPU %', 'RAM MB', 'Batas RAM MB'],
       filteredServers.map((s) => [
         s.id,
@@ -2264,7 +2264,7 @@ export default function AdminPanelTab({
                 </div>
               </div>
               <pre className="p-4 rounded-[16px] bg-[#0b1024] text-[#edf2ff] border-[2.5px] border-[var(--ink)] shadow-[var(--sh-s)] font-mono text-[11px] leading-relaxed overflow-x-auto">
-                <code>{`# Suspend / Unsuspend server via PLTA Application API\ncurl -sS -X PATCH -H "Authorization: Bearer plta_YOUR_ADMIN_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"action":"suspend","reason":"Overdue invoice"}' \\\n  "https://panel.domain.com/api/application/servers/SERVER_ID"`}</code>
+                <code>{`# Suspend / Unsuspend server via PLTA Application API\ncurl -sS -X PATCH -H "Authorization: Bearer plta_YOUR_ADMIN_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"action":"suspend","reason":"Overdue invoice"}' \\\n  "https://panel.wanspace.biz.id/api/application/servers/SERVER_ID"`}</code>
               </pre>
             </div>
           </div>

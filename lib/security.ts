@@ -354,7 +354,7 @@ export function validateServerPort(
     throw new Error('Port internal harus berupa angka bulat antara 1024 hingga 65535.');
   }
   if (parsed === panelPort) {
-    throw new Error(`Port ${parsed} sedang digunakan oleh panel cmnty.`);
+    throw new Error(`Port ${parsed} sedang digunakan oleh panel WanSpace.`);
   }
   if (usedPorts.includes(parsed)) {
     throw new Error(`Port ${parsed} sudah digunakan oleh server lain.`);

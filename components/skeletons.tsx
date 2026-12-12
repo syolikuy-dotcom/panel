@@ -272,9 +272,9 @@ export function WorkspaceBootSkeleton({
     <div
       className="min-h-dvh text-[var(--text)] flex overflow-x-clip"
       role="status"
-      aria-label="Memuat panel cmnty"
+      aria-label="Memuat panel WanSpace"
     >
-      <span className="sr-only">Memuat panel cmnty...</span>
+      <span className="sr-only">Memuat panel WanSpace...</span>
 
       <aside
         className="hidden lg:flex lg:sticky lg:top-0 lg:h-dvh w-[264px] bg-[var(--bg2)] border-r-[2.5px] border-[var(--ink)] flex-col shrink-0"

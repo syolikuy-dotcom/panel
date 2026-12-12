@@ -1,3 +1,6 @@
+export const DEFAULT_PANEL_ORIGIN = 'https://panel.wanspace.biz.id';
+export const DEFAULT_PANEL_DOMAIN = 'panel.wanspace.biz.id';
+
 export function getPanelPort(): number {
   const candidates = [process.env.PORT, process.env.SERVER_PORT];
   for (const raw of candidates) {
@@ -31,22 +34,31 @@ export function isPterodactylEnvironment(): boolean {
 }
 
 export function resolveAppOrigin(): string {
-  const panelPort = getPanelPort();
   const railwayDomain = process.env.RAILWAY_PUBLIC_DOMAIN?.trim();
   const pteroUrl = process.env.P_SERVER_URL?.trim();
   const serverIp = process.env.SERVER_IP?.trim();
+  const panelPort = getPanelPort();
 
   const candidate =
     process.env.APP_URL?.trim() ||
+    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
     (railwayDomain ? `https://${railwayDomain}` : '') ||
     pteroUrl ||
     (serverIp && serverIp !== '0.0.0.0' ? `http://${serverIp}:${panelPort}` : '') ||
-    `http://localhost:${panelPort}`;
+    DEFAULT_PANEL_ORIGIN;
 
   const normalized = /^https?:\/\//i.test(candidate) ? candidate : `https://${candidate}`;
   try {
     return new URL(normalized).origin;
   } catch {
-    return `http://localhost:${panelPort}`;
+    return DEFAULT_PANEL_ORIGIN;
+  }
+}
+
+export function getPanelDomainHost(): string {
+  try {
+    return new URL(resolveAppOrigin()).host || DEFAULT_PANEL_DOMAIN;
+  } catch {
+    return DEFAULT_PANEL_DOMAIN;
   }
 }

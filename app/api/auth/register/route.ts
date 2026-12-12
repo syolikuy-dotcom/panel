@@ -4,6 +4,7 @@ import { createUser, recordAuditLog } from '@/lib/db';
 import { checkRateLimit, getClientIp, recordRateLimitAttempt } from '@/lib/rate-limit';
 import { validateEmail } from '@/lib/security';
 import { unwrapTransportBody } from '@/lib/transport';
+import { verifyTurnstileToken } from '@/lib/turnstile';
 
 const REGISTER_WINDOW_MS = 15 * 60 * 1000;
 const REGISTER_BLOCK_MS = 10 * 60 * 1000;
@@ -28,19 +29,59 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Payload tidak valid.' }, { status: 400 });
     }
 
-    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    const bodyRecord = body as Record<string, unknown>;
+    const turnstileToken =
+      typeof bodyRecord.turnstileToken === 'string'
+        ? bodyRecord.turnstileToken
+        : typeof bodyRecord['cf-turnstile-response'] === 'string'
+        ? bodyRecord['cf-turnstile-response']
+        : '';
+
+    const turnstileCheck = await verifyTurnstileToken({
+      token: turnstileToken,
+      remoteIp: ip,
+      expectedAction: 'register',
+    });
+
+    if (!turnstileCheck.ok) {
+      recordRateLimitAttempt(
+        ipKey,
+        'register_turnstile',
+        MAX_REGISTER_ATTEMPTS,
+        REGISTER_WINDOW_MS,
+        REGISTER_BLOCK_MS
+      );
+      await recordAuditLog({
+        actorId: null,
+        actorEmail: typeof bodyRecord.email === 'string' ? bodyRecord.email.slice(0, 120) : 'anonymous',
+        actorName: 'Cloudflare Turnstile',
+        category: 'security',
+        action: 'auth.turnstile_failed',
+        detail: `Verifikasi bot Turnstile gagal saat pendaftaran (${(turnstileCheck.errorCodes || []).join(', ') || 'rejected'})`,
+        ip,
+      });
+      return NextResponse.json(
+        {
+          error: turnstileCheck.error || 'Verifikasi keamanan Cloudflare Turnstile gagal.',
+          turnstileReset: true,
+        },
+        { status: 403 }
+      );
+    }
+
+    const name = typeof bodyRecord.name === 'string' ? bodyRecord.name.trim() : '';
     if (name.length < 2 || name.length > 60) {
       return NextResponse.json(
-        { error: 'Nama lengkap harus antara 2 hingga 60 karakter.' },
+        { error: 'Nama lengkap harus antara 2 hingga 60 karakter.', turnstileReset: true },
         { status: 400 }
       );
     }
 
-    const email = validateEmail(typeof body.email === 'string' ? body.email : '');
-    const password = typeof body.password === 'string' ? body.password : '';
+    const email = validateEmail(typeof bodyRecord.email === 'string' ? bodyRecord.email : '');
+    const password = typeof bodyRecord.password === 'string' ? bodyRecord.password : '';
     if (password.length < 6 || password.length > 128) {
       return NextResponse.json(
-        { error: 'Password minimal 6 karakter.' },
+        { error: 'Password minimal 6 karakter.', turnstileReset: true },
         { status: 400 }
       );
     }
@@ -63,7 +104,7 @@ export async function POST(req: NextRequest) {
       actorName: user.name,
       category: 'auth',
       action: 'auth.register',
-      detail: `Mendaftarkan akun baru (${user.role})`,
+      detail: `Mendaftarkan akun WanSpace baru (${user.role})`,
       ip,
     });
 
@@ -79,6 +120,6 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Gagal mendaftarkan akun.';
     const status = message.includes('terdaftar') ? 409 : 400;
-    return NextResponse.json({ error: message }, { status });
+    return NextResponse.json({ error: message, turnstileReset: true }, { status });
   }
 }

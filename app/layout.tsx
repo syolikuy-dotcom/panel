@@ -13,9 +13,9 @@ import { resolveAppOrigin } from '@/lib/env';
 import './globals.css';
 
 const appUrl = resolveAppOrigin();
-const siteTitle = 'cmnty — Node.js & Python Server Management Panel';
+const siteTitle = 'WanSpace — Node.js & Python Server Management Panel';
 const siteDescription =
-  'Panel manajemen server mandiri untuk mengelola aplikasi Node.js dan Python secara real-time dengan antarmuka modern.';
+  'Panel manajemen server WanSpace (panel.wanspace.biz.id) untuk mengelola aplikasi Node.js dan Python secara real-time, aman, dan modern.';
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -28,13 +28,20 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(appUrl),
-  applicationName: 'cmnty',
+  applicationName: 'WanSpace',
   title: {
     default: siteTitle,
-    template: '%s | cmnty',
+    template: '%s | WanSpace',
   },
   description: siteDescription,
+  icons: {
+    icon: [{ url: '/icon.svg', type: 'image/svg+xml' }],
+    shortcut: '/icon.svg',
+    apple: '/icon.svg',
+  },
   keywords: [
+    'WanSpace',
+    'panel.wanspace.biz.id',
     'cmnty',
     'server panel',
     'Node.js manager',
@@ -43,9 +50,9 @@ export const metadata: Metadata = {
     'process monitor',
     'file manager',
   ],
-  authors: [{ name: 'cmnty' }],
-  creator: 'cmnty',
-  publisher: 'cmnty',
+  authors: [{ name: 'WanSpace' }, { name: 'cmnty' }],
+  creator: 'WanSpace · Powered by cmnty',
+  publisher: 'WanSpace',
   category: 'Developer Tools',
   alternates: {
     canonical: '/',
@@ -65,7 +72,7 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'id_ID',
     url: '/',
-    siteName: 'cmnty',
+    siteName: 'WanSpace',
     title: siteTitle,
     description: siteDescription,
   },
@@ -79,12 +86,16 @@ export const metadata: Metadata = {
 const structuredData = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
-  name: 'cmnty',
+  name: 'WanSpace',
   url: appUrl,
   applicationCategory: 'DeveloperApplication',
   operatingSystem: 'Linux',
   inLanguage: 'id',
   description: siteDescription,
+  creator: {
+    '@type': 'Organization',
+    name: 'cmnty',
+  },
   offers: {
     '@type': 'Offer',
     price: '0',
