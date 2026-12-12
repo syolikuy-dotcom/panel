@@ -11,12 +11,9 @@ import type {
   ApplicationApiPermissions,
   AuditLogCategory,
   AuditLogEntry,
-  ServerBackup,
   ServerConfig,
-  ServerDatabase,
   ServerPermission,
   ServerSchedule,
-  ServerSubuser,
   UserRecord,
   UserRole,
 } from './types';
@@ -24,9 +21,6 @@ import type {
 interface DatabaseState {
   users: UserRecord[];
   servers: ServerConfig[];
-  subusers: ServerSubuser[];
-  backups: ServerBackup[];
-  databases: ServerDatabase[];
   schedules: ServerSchedule[];
   apiKeys: ApiKeyRecord[];
   applicationApiKeys: ApplicationApiKeyRecord[];
@@ -38,8 +32,6 @@ export const DATA_ROOT = process.env.PANEL_DATA_DIR?.trim()
   : path.join(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_ROOT, 'panel-db.json');
 export const SERVERS_ROOT = path.join(DATA_ROOT, 'servers');
-export const BACKUPS_ROOT = path.join(DATA_ROOT, 'backups');
-export const DATABASES_ROOT = path.join(DATA_ROOT, 'databases');
 
 const MAX_AUDIT_LOGS = 600;
 
@@ -53,9 +45,6 @@ function cloneDatabaseState(state: DatabaseState): DatabaseState {
   return {
     users: state.users.map((u) => ({ ...u })),
     servers: state.servers.map((s) => ({ ...s })),
-    subusers: state.subusers.map((su) => ({ ...su, permissions: [...su.permissions] })),
-    backups: state.backups.map((b) => ({ ...b })),
-    databases: state.databases.map((d) => ({ ...d })),
     schedules: state.schedules.map((sc) => ({ ...sc })),
     apiKeys: state.apiKeys.map((k) => ({ ...k, scopes: [...k.scopes] })),
     applicationApiKeys: state.applicationApiKeys.map((k) => ({
@@ -145,21 +134,12 @@ function ensureDirs(): void {
   if (!fs.existsSync(SERVERS_ROOT)) {
     fs.mkdirSync(SERVERS_ROOT, { recursive: true });
   }
-  if (!fs.existsSync(BACKUPS_ROOT)) {
-    fs.mkdirSync(BACKUPS_ROOT, { recursive: true });
-  }
-  if (!fs.existsSync(DATABASES_ROOT)) {
-    fs.mkdirSync(DATABASES_ROOT, { recursive: true });
-  }
 }
 
 function emptyDatabaseState(): DatabaseState {
   return {
     users: [],
     servers: [],
-    subusers: [],
-    backups: [],
-    databases: [],
     schedules: [],
     apiKeys: [],
     applicationApiKeys: [],
@@ -191,9 +171,6 @@ function readDbSync(): DatabaseState {
       const state: DatabaseState = {
         users: Array.isArray(parsed.users) ? parsed.users : [],
         servers: Array.isArray(parsed.servers) ? parsed.servers : [],
-        subusers: Array.isArray(parsed.subusers) ? parsed.subusers : [],
-        backups: Array.isArray(parsed.backups) ? parsed.backups : [],
-        databases: Array.isArray(parsed.databases) ? parsed.databases : [],
         schedules: Array.isArray(parsed.schedules) ? parsed.schedules : [],
         apiKeys: Array.isArray(parsed.apiKeys) ? parsed.apiKeys : [],
         applicationApiKeys: Array.isArray(parsed.applicationApiKeys) ? parsed.applicationApiKeys : [],
@@ -244,53 +221,6 @@ export function getServerDirectory(serverId: string): string {
     throw new Error('Server ID tidak valid.');
   }
   return path.join(SERVERS_ROOT, safeId);
-}
-
-export function getServerBackupDirectory(serverId: string): string {
-  ensureDirs();
-  const safeId = serverId.replace(/[^a-zA-Z0-9_-]/g, '');
-  if (!safeId || safeId !== serverId) {
-    throw new Error('Server ID tidak valid.');
-  }
-  const dir = path.join(BACKUPS_ROOT, safeId);
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
-  return dir;
-}
-
-export function getServerDatabaseDirectory(serverId: string): string {
-  ensureDirs();
-  const safeId = serverId.replace(/[^a-zA-Z0-9_-]/g, '');
-  if (!safeId || safeId !== serverId) {
-    throw new Error('Server ID tidak valid.');
-  }
-  const serverDir = path.join(SERVERS_ROOT, safeId);
-  if (!fs.existsSync(serverDir)) {
-    fs.mkdirSync(serverDir, { recursive: true });
-  }
-  const dir = path.join(serverDir, '.cmnty_db');
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
-  const legacyDir = path.join(DATABASES_ROOT, safeId);
-  if (fs.existsSync(legacyDir)) {
-    try {
-      for (const entry of fs.readdirSync(legacyDir, { withFileTypes: true })) {
-        if (!entry.isFile()) continue;
-        const src = path.join(legacyDir, entry.name);
-        const dst = path.join(dir, entry.name);
-        if (!fs.existsSync(dst)) {
-          fs.renameSync(src, dst);
-        }
-      }
-      if (fs.readdirSync(legacyDir).length === 0) {
-        fs.rmdirSync(legacyDir);
-      }
-    } catch {
-    }
-  }
-  return dir;
 }
 
 export function getUserByEmail(email: string): UserRecord | undefined {
@@ -435,19 +365,6 @@ export async function updateUserRecord(
     };
     db.users[idx] = updated;
 
-    if (patch.name || patch.email) {
-      db.subusers = db.subusers.map((su) =>
-        su.userId === userId
-          ? {
-              ...su,
-              name: updated.name,
-              email: updated.email,
-              updatedAt: new Date().toISOString(),
-            }
-          : su
-      );
-    }
-
     writeDbSync(db);
     emitWorkspaceChanged('user:update');
     return updated;
@@ -483,7 +400,6 @@ export async function deleteUserRecord(userId: string): Promise<void> {
       }
     }
     db.users = db.users.filter((u) => u.id !== userId);
-    db.subusers = db.subusers.filter((su) => su.userId !== userId);
     db.apiKeys = db.apiKeys.filter((k) => k.userId !== userId);
     db.applicationApiKeys = db.applicationApiKeys.filter((k) => k.createdByUserId !== userId);
     writeDbSync(db);
@@ -495,21 +411,12 @@ export function listAllServers(): ServerConfig[] {
   return readDbSync().servers;
 }
 
-export function getServerSubuser(serverId: string, userId: string): ServerSubuser | undefined {
-  return readDbSync().subusers.find(
-    (su) => su.serverId === serverId && su.userId === userId
-  );
-}
-
 export function listServersForUser(userId: string, role: string): ServerConfig[] {
   const db = readDbSync();
   if (role === 'admin') {
     return db.servers;
   }
-  const sharedServerIds = new Set(
-    db.subusers.filter((su) => su.userId === userId).map((su) => su.serverId)
-  );
-  return db.servers.filter((s) => s.ownerId === userId || sharedServerIds.has(s.id));
+  return db.servers.filter((s) => s.ownerId === userId);
 }
 
 export function getEffectiveServerAccess(
@@ -517,7 +424,7 @@ export function getEffectiveServerAccess(
   server: ServerConfig
 ): {
   allowed: boolean;
-  accessRole: 'owner' | 'admin' | 'subuser';
+  accessRole: 'owner' | 'admin';
   permissions: ServerPermission[];
 } {
   if (user.role === 'admin') {
@@ -534,18 +441,10 @@ export function getEffectiveServerAccess(
       permissions: [...ALL_SERVER_PERMISSIONS],
     };
   }
-  const subuser = getServerSubuser(server.id, user.id);
-  if (!subuser) {
-    return {
-      allowed: false,
-      accessRole: 'subuser',
-      permissions: [],
-    };
-  }
   return {
-    allowed: true,
-    accessRole: 'subuser',
-    permissions: subuser.permissions,
+    allowed: false,
+    accessRole: 'owner',
+    permissions: [],
   };
 }
 
@@ -612,16 +511,8 @@ export async function updateServerRecord(
       updatedAt: new Date().toISOString(),
     };
     db.servers[idx] = updated;
-    if (patch.ownerId) {
-      db.subusers = db.subusers.filter(
-        (su) => !(su.serverId === serverId && su.userId === updated.ownerId)
-      );
-    }
     writeDbSync(db);
     emitWorkspaceChanged('server:update');
-    if (patch.ownerId) {
-      emitDomainChanged({ scope: 'server', serverId, domain: 'subusers' });
-    }
     return updated;
   });
 }
@@ -630,9 +521,6 @@ export async function deleteServerRecord(serverId: string): Promise<void> {
   return withWriteLock(() => {
     const db = readDbSync();
     db.servers = db.servers.filter((s) => s.id !== serverId);
-    db.subusers = db.subusers.filter((su) => su.serverId !== serverId);
-    db.backups = db.backups.filter((b) => b.serverId !== serverId);
-    db.databases = db.databases.filter((d) => d.serverId !== serverId);
     db.schedules = db.schedules.filter((sc) => sc.serverId !== serverId);
     writeDbSync(db);
 
@@ -640,138 +528,7 @@ export async function deleteServerRecord(serverId: string): Promise<void> {
     if (fs.existsSync(dir)) {
       fs.rmSync(dir, { recursive: true, force: true });
     }
-    const safeId = serverId.replace(/[^a-zA-Z0-9_-]/g, '');
-    const backupDir = path.join(BACKUPS_ROOT, safeId);
-    if (fs.existsSync(backupDir)) {
-      fs.rmSync(backupDir, { recursive: true, force: true });
-    }
-    const dbDir = path.join(DATABASES_ROOT, safeId);
-    if (fs.existsSync(dbDir)) {
-      fs.rmSync(dbDir, { recursive: true, force: true });
-    }
     emitWorkspaceChanged('server:delete');
-  });
-}
-
-// --- Subusers ---
-export function listServerSubusers(serverId: string): ServerSubuser[] {
-  return readDbSync().subusers.filter((su) => su.serverId === serverId);
-}
-
-export async function upsertServerSubuser(input: {
-  serverId: string;
-  userId: string;
-  email: string;
-  name: string;
-  permissions: ServerPermission[];
-}): Promise<ServerSubuser> {
-  return withWriteLock(() => {
-    const db = readDbSync();
-    const now = new Date().toISOString();
-    const existingIdx = db.subusers.findIndex(
-      (su) => su.serverId === input.serverId && su.userId === input.userId
-    );
-    const dedupedPerms = Array.from(new Set(input.permissions));
-    if (existingIdx !== -1) {
-      const updated: ServerSubuser = {
-        ...db.subusers[existingIdx],
-        email: input.email,
-        name: input.name,
-        permissions: dedupedPerms,
-        updatedAt: now,
-      };
-      db.subusers[existingIdx] = updated;
-      writeDbSync(db);
-      emitWorkspaceChanged('subuser:update');
-      emitDomainChanged({ scope: 'server', serverId: input.serverId, domain: 'subusers' });
-      return updated;
-    }
-
-    const created: ServerSubuser = {
-      id: `sub_${crypto.randomBytes(5).toString('hex')}`,
-      serverId: input.serverId,
-      userId: input.userId,
-      email: input.email,
-      name: input.name,
-      permissions: dedupedPerms,
-      createdAt: now,
-      updatedAt: now,
-    };
-    db.subusers.push(created);
-    writeDbSync(db);
-    emitWorkspaceChanged('subuser:create');
-    emitDomainChanged({ scope: 'server', serverId: input.serverId, domain: 'subusers' });
-    return created;
-  });
-}
-
-export async function removeServerSubuser(serverId: string, subuserId: string): Promise<ServerSubuser | null> {
-  return withWriteLock(() => {
-    const db = readDbSync();
-    const target = db.subusers.find(
-      (su) => su.serverId === serverId && (su.id === subuserId || su.userId === subuserId)
-    );
-    if (!target) return null;
-    db.subusers = db.subusers.filter((su) => su.id !== target.id);
-    writeDbSync(db);
-    emitWorkspaceChanged('subuser:delete');
-    emitDomainChanged({ scope: 'server', serverId, domain: 'subusers' });
-    return target;
-  });
-}
-
-// --- Backups ---
-export function listServerBackups(serverId: string): ServerBackup[] {
-  return readDbSync()
-    .backups.filter((b) => b.serverId === serverId)
-    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-}
-
-export function getServerBackupById(serverId: string, backupId: string): ServerBackup | undefined {
-  return readDbSync().backups.find((b) => b.serverId === serverId && b.id === backupId);
-}
-
-export async function createServerBackupRecord(backup: ServerBackup): Promise<ServerBackup> {
-  return withWriteLock(() => {
-    const db = readDbSync();
-    db.backups.push(backup);
-    writeDbSync(db);
-    emitWorkspaceChanged('backup:create');
-    emitDomainChanged({ scope: 'server', serverId: backup.serverId, domain: 'backups' });
-    return backup;
-  });
-}
-
-export async function updateServerBackupRecord(
-  serverId: string,
-  backupId: string,
-  patch: Partial<Pick<ServerBackup, 'locked' | 'name'>>
-): Promise<ServerBackup> {
-  return withWriteLock(() => {
-    const db = readDbSync();
-    const idx = db.backups.findIndex((b) => b.serverId === serverId && b.id === backupId);
-    if (idx === -1) {
-      throw new Error('Backup tidak ditemukan.');
-    }
-    const updated: ServerBackup = { ...db.backups[idx], ...patch };
-    db.backups[idx] = updated;
-    writeDbSync(db);
-    emitWorkspaceChanged('backup:update');
-    emitDomainChanged({ scope: 'server', serverId, domain: 'backups' });
-    return updated;
-  });
-}
-
-export async function deleteServerBackupRecord(serverId: string, backupId: string): Promise<ServerBackup | null> {
-  return withWriteLock(() => {
-    const db = readDbSync();
-    const target = db.backups.find((b) => b.serverId === serverId && b.id === backupId);
-    if (!target) return null;
-    db.backups = db.backups.filter((b) => b.id !== backupId);
-    writeDbSync(db);
-    emitWorkspaceChanged('backup:delete');
-    emitDomainChanged({ scope: 'server', serverId, domain: 'backups' });
-    return target;
   });
 }
 
@@ -835,79 +592,6 @@ export async function deleteServerScheduleRecord(serverId: string, scheduleId: s
     emitWorkspaceChanged('schedule:delete');
     emitDomainChanged({ scope: 'server', serverId, domain: 'schedules' });
     return true;
-  });
-}
-
-// --- Server Databases ---
-export function listServerDatabases(serverId: string): ServerDatabase[] {
-  return readDbSync()
-    .databases.filter((d) => d.serverId === serverId)
-    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-}
-
-export function getServerDatabaseById(serverId: string, databaseId: string): ServerDatabase | undefined {
-  return readDbSync().databases.find((d) => d.serverId === serverId && d.id === databaseId);
-}
-
-export async function createServerDatabaseRecord(dbRecord: ServerDatabase): Promise<ServerDatabase> {
-  return withWriteLock(() => {
-    const db = readDbSync();
-    const existingForServer = db.databases.filter((d) => d.serverId === dbRecord.serverId);
-    if (existingForServer.length >= 8) {
-      throw new Error('Maksimal 8 database per server.');
-    }
-    if (
-      existingForServer.some(
-        (d) => d.name.toLowerCase() === dbRecord.name.toLowerCase()
-      )
-    ) {
-      throw new Error(`Database "${dbRecord.name}" sudah ada pada server ini.`);
-    }
-    db.databases.push(dbRecord);
-    writeDbSync(db);
-    emitWorkspaceChanged('database:create');
-    emitDomainChanged({ scope: 'server', serverId: dbRecord.serverId, domain: 'databases' });
-    return dbRecord;
-  });
-}
-
-export async function updateServerDatabaseRecord(
-  serverId: string,
-  databaseId: string,
-  patch: Partial<Pick<ServerDatabase, 'password'>>
-): Promise<ServerDatabase> {
-  return withWriteLock(() => {
-    const db = readDbSync();
-    const idx = db.databases.findIndex((d) => d.serverId === serverId && d.id === databaseId);
-    if (idx === -1) {
-      throw new Error('Database tidak ditemukan.');
-    }
-    const updated: ServerDatabase = {
-      ...db.databases[idx],
-      ...patch,
-      updatedAt: new Date().toISOString(),
-    };
-    db.databases[idx] = updated;
-    writeDbSync(db);
-    emitWorkspaceChanged('database:update');
-    emitDomainChanged({ scope: 'server', serverId, domain: 'databases' });
-    return updated;
-  });
-}
-
-export async function deleteServerDatabaseRecord(
-  serverId: string,
-  databaseId: string
-): Promise<ServerDatabase | null> {
-  return withWriteLock(() => {
-    const db = readDbSync();
-    const target = db.databases.find((d) => d.serverId === serverId && d.id === databaseId);
-    if (!target) return null;
-    db.databases = db.databases.filter((d) => d.id !== databaseId);
-    writeDbSync(db);
-    emitWorkspaceChanged('database:delete');
-    emitDomainChanged({ scope: 'server', serverId, domain: 'databases' });
-    return target;
   });
 }
 

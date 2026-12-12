@@ -321,7 +321,7 @@ export function requireServerAccess(
 ):
   | (AuthContext & {
       server: ServerConfig;
-      accessRole: 'owner' | 'admin' | 'subuser';
+      accessRole: 'owner' | 'admin';
       permissions: ServerPermission[];
       error?: never;
     })

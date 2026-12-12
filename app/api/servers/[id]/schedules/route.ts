@@ -26,7 +26,7 @@ const createScheduleSchema = z.object({
     .string()
     .regex(/^\d{2}:\d{2}$/, 'Format jam harus HH:MM.')
     .optional(),
-  action: z.enum(['power_start', 'power_stop', 'power_restart', 'backup', 'console_command']),
+  action: z.enum(['power_start', 'power_stop', 'power_restart', 'console_command']),
   payload: z.string().trim().max(200).optional(),
   enabled: z.boolean().optional(),
 });
@@ -39,7 +39,7 @@ const patchScheduleSchema = z.object({
   frequency: z.enum(['every_15m', 'hourly', 'every_6h', 'daily']).optional(),
   timeOfDay: z.string().regex(/^\d{2}:\d{2}$/).optional(),
   taskAction: z
-    .enum(['power_start', 'power_stop', 'power_restart', 'backup', 'console_command'])
+    .enum(['power_start', 'power_stop', 'power_restart', 'console_command'])
     .optional(),
   payload: z.string().trim().max(200).optional(),
 });

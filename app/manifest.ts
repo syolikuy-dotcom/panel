@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
       'Kelola, pantau, dan jalankan server Node.js serta Python secara real-time secara self-host.',
     start_url: '/',
     display: 'standalone',
-    background_color: '#09090B',
-    theme_color: '#09090B',
+    background_color: '#f8edd5',
+    theme_color: '#f8edd5',
     lang: 'id',
   };
 }

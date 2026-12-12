@@ -14,12 +14,8 @@ import {
   LayoutGrid,
   List,
   Play,
-  Plus,
   RotateCw,
-  Search,
-  Server,
   Square,
-  Users,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { wrapTransportBody } from '@/lib/transport';
@@ -29,6 +25,12 @@ import { getConsolePowerPermissions, getStatusDisplayLabel } from '@/lib/console
 import { formatNetworkRateLabel } from '@/lib/network-stats';
 import { hasServerPermission } from '@/lib/permissions';
 import { showErrorToast, showInfoToast, showSuccessToast } from '@/lib/alerts';
+import {
+  ZhIconOwnerBadge,
+  ZhIconPlus,
+  ZhIconSearch,
+  ZhIconServer,
+} from './zhaher-icons';
 import type { ServerRuntimeMetrics, ServerWithMetrics } from '@/lib/types';
 
 type RuntimeFilter = 'all' | 'nodejs' | 'python';
@@ -47,7 +49,7 @@ function formatUptimeShort(seconds: number): string {
 }
 
 export default function ServersDashboardView() {
-  const { servers, hostInfo, loadingData, openCreateModal, handleMetricsUpdate } = usePanel();
+  const { user, servers, hostInfo, loadingData, openCreateModal, handleMetricsUpdate } = usePanel();
   const [searchQuery, setSearchQuery] = useState('');
   const [runtimeFilter, setRuntimeFilter] = useState<RuntimeFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -197,94 +199,105 @@ export default function ServersDashboardView() {
 
   return (
     <div className="space-y-5 pb-8">
-      {/* Fleet Summary Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800/90 rounded-lg px-4 py-3 min-w-0">
-          <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 truncate">
-            Total Instance
-          </div>
-          <div className="text-lg font-bold font-mono tabular-nums text-zinc-900 dark:text-zinc-100 mt-0.5">
-            {fleetSummary.total}
-          </div>
-          <div className="text-[11px] font-mono text-zinc-500 mt-0.5 truncate tabular-nums">
-            {fleetSummary.nodeCount} Node.js · {fleetSummary.pythonCount} Python
-          </div>
-        </div>
+      {/* Zhaher Hero Banner */}
+      <section className="zh-hero zh-rise">
+        <span className="hs a" aria-hidden="true" />
+        <span className="hs b" aria-hidden="true" />
+        <span className="hs c" aria-hidden="true" />
 
-        <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800/90 rounded-lg px-4 py-3 min-w-0">
-          <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 truncate">
-            Status Berjalan
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="zh-tag">
+                {user.role === 'admin' ? 'Administrator' : 'Member Workspace'}
+              </span>
+              {fleetSummary.suspendedCount > 0 && (
+                <span className="zh-tag red">{fleetSummary.suspendedCount} Suspend</span>
+              )}
+              {fleetSummary.errorCount > 0 && (
+                <span className="zh-tag red">{fleetSummary.errorCount} Error</span>
+              )}
+            </div>
+            <h1 className="text-[22px] sm:text-[26px] font-bold tracking-[-0.03em] leading-tight flex items-center gap-2 flex-wrap">
+              <span className="zh-wave" aria-hidden="true">👋</span>
+              <span className="truncate">Halo, {user.name}</span>
+              {user.role === 'admin' && <ZhIconOwnerBadge className="w-5 h-5 shrink-0" />}
+            </h1>
+            <p className="text-[13px] font-semibold opacity-85 max-w-xl">
+              Pantau dan kendalikan instance Node.js serta Python Anda secara real-time dengan latensi rendah.
+            </p>
           </div>
-          <div className="text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400 mt-0.5">
-            {fleetSummary.running}
-          </div>
-          <div className="text-[11px] text-zinc-500 mt-0.5 truncate tabular-nums">
-            {Math.max(0, fleetSummary.total - fleetSummary.running)} berhenti
-            {fleetSummary.errorCount > 0 ? ` · ${fleetSummary.errorCount} error` : ''}
-            {fleetSummary.suspendedCount > 0 ? ` · ${fleetSummary.suspendedCount} suspend` : ''}
-          </div>
-        </div>
 
-        <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800/90 rounded-lg px-4 py-3 min-w-0">
-          <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 truncate">
-            Beban CPU Gabungan
-          </div>
-          <div className="text-lg font-bold font-mono tabular-nums text-zinc-900 dark:text-zinc-100 mt-0.5">
-            {fleetSummary.totalCpu.toFixed(1)}%
-          </div>
-          <div className="text-[11px] font-mono text-zinc-500 mt-0.5 truncate tabular-nums">
-            {hostInfo
-              ? `Host ${hostInfo.hostCpuPercent.toFixed(0)}% · ${hostInfo.cpuCores} vCPU`
-              : 'Pemakaian real-time'}
-          </div>
-        </div>
+          <div className="grid grid-cols-3 gap-2.5 shrink-0">
+            <div className="zh-hero-pill min-w-[92px]">
+              <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#5f5439]">
+                Aktif
+              </div>
+              <div className="text-[17px] sm:text-[19px] font-bold font-mono tabular-nums mt-0.5">
+                {fleetSummary.running}
+                <span className="text-xs font-semibold text-[#5f5439]">/{fleetSummary.total}</span>
+              </div>
+              <div className="text-[10px] font-mono text-[#5f5439] truncate">
+                {fleetSummary.nodeCount} Node · {fleetSummary.pythonCount} Py
+              </div>
+            </div>
 
-        <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800/90 rounded-lg px-4 py-3 min-w-0">
-          <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 truncate">
-            Memori RSS Total
-          </div>
-          <div className="text-lg font-bold font-mono tabular-nums text-zinc-900 dark:text-zinc-100 mt-0.5 truncate">
-            {fleetSummary.totalRam.toFixed(0)}{' '}
-            <span className="text-xs font-normal text-zinc-500">MB</span>
-          </div>
-          <div className="text-[11px] font-mono text-zinc-500 mt-0.5 truncate tabular-nums">
-            {fleetSummary.totalRamLimit} MB kuota
-            {hostInfo ? ` · Host ${hostInfo.freeMemoryMb} MB bebas` : ''}
+            <div className="zh-hero-pill min-w-[92px]">
+              <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#5f5439]">
+                CPU
+              </div>
+              <div className="text-[17px] sm:text-[19px] font-bold font-mono tabular-nums mt-0.5">
+                {fleetSummary.totalCpu.toFixed(1)}%
+              </div>
+              <div className="text-[10px] font-mono text-[#5f5439] truncate">
+                {hostInfo ? `Host ${hostInfo.hostCpuPercent.toFixed(0)}%` : 'Live load'}
+              </div>
+            </div>
+
+            <div className="zh-hero-pill min-w-[92px]">
+              <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#5f5439]">
+                Memori
+              </div>
+              <div className="text-[17px] sm:text-[19px] font-bold font-mono tabular-nums mt-0.5">
+                {fleetSummary.totalRam.toFixed(0)}
+                <span className="text-[11px] font-semibold text-[#5f5439]"> MB</span>
+              </div>
+              <div className="text-[10px] font-mono text-[#5f5439] truncate">
+                Kuota {fleetSummary.totalRamLimit} MB
+              </div>
+            </div>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* Host Runtime Bar */}
       {hostInfo && (
-        <div className="px-3.5 py-2.5 rounded-lg bg-zinc-50/80 dark:bg-zinc-900/40 border border-zinc-200 dark:border-zinc-800/80 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px] text-zinc-600 dark:text-zinc-400">
+        <div className="zh-card-sm px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[11.5px] text-[var(--dim)]">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono min-w-0">
-            <span className="inline-flex items-center gap-1.5 text-zinc-800 dark:text-zinc-200 font-medium">
-              <Server className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400 shrink-0" />
+            <span className="inline-flex items-center gap-1.5 text-[var(--text)] font-bold">
+              <ZhIconServer className="w-3.5 h-3.5 text-[var(--ok)] shrink-0" />
               <span className="truncate">{hostInfo.hostname}</span>
             </span>
-            <span className="text-zinc-300 dark:text-zinc-700">|</span>
+            <span className="opacity-40">|</span>
             <span className="inline-flex items-center gap-1 tabular-nums">
-              <Cpu className="w-3 h-3 text-zinc-400 shrink-0" />
+              <Cpu className="w-3.5 h-3.5 shrink-0" />
               {hostInfo.osDistro} ({hostInfo.arch})
             </span>
-            <span className="text-zinc-300 dark:text-zinc-700">|</span>
+            <span className="opacity-40 hidden sm:inline">|</span>
             <span className="inline-flex items-center gap-1 tabular-nums">
-              <HardDrive className="w-3 h-3 text-zinc-400 shrink-0" />
-              Disk {hostInfo.diskFreeGb.toFixed(1)} GB bebas / {hostInfo.diskTotalGb.toFixed(1)} GB
+              <HardDrive className="w-3.5 h-3.5 shrink-0" />
+              Disk {hostInfo.diskFreeGb.toFixed(1)} / {hostInfo.diskTotalGb.toFixed(1)} GB
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums text-zinc-500">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums">
             <span>Node {hostInfo.nodeVersion}</span>
-            {hostInfo.pythonVersion && <span>Python {hostInfo.pythonVersion}</span>}
+            {hostInfo.pythonVersion && <span>Py {hostInfo.pythonVersion}</span>}
             <span>
               Net {formatNetworkRateLabel(fleetSummary.totalRx)} ↓ /{' '}
               {formatNetworkRateLabel(fleetSummary.totalTx)} ↑
             </span>
-            <Link
-              href="/host"
-              className="text-cyan-600 dark:text-cyan-400 hover:underline font-sans font-medium"
-            >
+            <Link href="/host" className="zh-btn sec xs">
               Detail Host →
             </Link>
           </div>
@@ -292,144 +305,114 @@ export default function ServersDashboardView() {
       )}
 
       {/* Filter & View Controls */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1 min-w-0">
-          <div className="relative flex-1 sm:max-w-xs min-w-0">
-            <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              aria-label="Cari server"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari nama, port, pemilik, command..."
-              className="w-full h-9 pl-8 pr-3 rounded-md bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-cyan-600 dark:focus:border-cyan-500"
-            />
+      <div className="space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0">
+            <div className="zh-search flex-1 sm:max-w-xs min-w-0">
+              <ZhIconSearch className="w-4 h-4 text-[var(--dim)] shrink-0" />
+              <input
+                type="search"
+                aria-label="Cari server"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari nama, port, pemilik, command..."
+              />
+            </div>
+
+            <div className="zh-seg overflow-x-auto max-w-full" role="group" aria-label="Filter runtime server">
+              {(['all', 'nodejs', 'python'] as const).map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => setRuntimeFilter(item)}
+                  className={runtimeFilter === item ? 'on !min-h-[30px]' : '!min-h-[30px]'}
+                >
+                  {item === 'all' ? 'Semua' : item === 'nodejs' ? 'Node.js' : 'Python'}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div
-            className="flex items-center gap-1 p-1 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md overflow-x-auto"
-            role="group"
-            aria-label="Filter runtime server"
-          >
-            {(['all', 'nodejs', 'python'] as const).map((item) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => setRuntimeFilter(item)}
-                className={`h-7 px-2.5 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  runtimeFilter === item
-                    ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
-                }`}
-              >
-                {item === 'all' ? 'Semua' : item === 'nodejs' ? 'Node.js' : 'Python'}
-              </button>
-            ))}
-          </div>
+          <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+            <select
+              aria-label="Urutkan server"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortKey)}
+              className="zh-inp !w-auto !min-h-[40px] !py-1 text-xs font-bold cursor-pointer"
+            >
+              <option value="name">Urut: Nama</option>
+              <option value="status">Urut: Status</option>
+              <option value="cpu">Urut: CPU Tertinggi</option>
+              <option value="ram">Urut: RAM Tertinggi</option>
+              <option value="port">Urut: Port</option>
+            </select>
 
-          <div
-            className="flex items-center gap-1 p-1 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md overflow-x-auto"
-            role="group"
-            aria-label="Filter status server"
-          >
-            {(
-              [
-                { id: 'all', label: 'Semua Status' },
-                { id: 'running', label: 'Running' },
-                { id: 'stopped', label: 'Stopped' },
-                { id: 'error', label: 'Error' },
-                { id: 'suspended', label: 'Suspended' },
-              ] as const
-            ).map((st) => (
+            <div className="zh-seg !p-1" role="group" aria-label="Mode tampilan">
               <button
-                key={st.id}
                 type="button"
-                onClick={() => setStatusFilter(st.id)}
-                className={`h-7 px-2.5 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  statusFilter === st.id
-                    ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
-                }`}
+                onClick={() => setViewMode('grid')}
+                aria-label="Tampilan kartu"
+                title="Tampilan Kartu"
+                className={viewMode === 'grid' ? 'on !min-h-[30px] !px-2.5' : '!min-h-[30px] !px-2.5'}
               >
-                {st.label}
+                <LayoutGrid className="w-4 h-4" />
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                aria-label="Tampilan tabel"
+                title="Tampilan Tabel"
+                className={viewMode === 'table' ? 'on !min-h-[30px] !px-2.5' : '!min-h-[30px] !px-2.5'}
+              >
+                <List className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         </div>
 
-        <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
-          <select
-            aria-label="Urutkan server"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as SortKey)}
-            className="h-9 px-2.5 rounded-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-700 dark:text-zinc-300 focus:outline-none focus:border-cyan-600 cursor-pointer"
-          >
-            <option value="name">Urut: Nama</option>
-            <option value="status">Urut: Status</option>
-            <option value="cpu">Urut: CPU Tertinggi</option>
-            <option value="ram">Urut: RAM Tertinggi</option>
-            <option value="port">Urut: Port</option>
-          </select>
-
-          <div
-            className="flex items-center gap-1 p-1 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md"
-            role="group"
-            aria-label="Mode tampilan"
-          >
+        <div className="flex items-center gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter status server">
+          {(
+            [
+              { id: 'all', label: 'Semua Status' },
+              { id: 'running', label: 'Running' },
+              { id: 'stopped', label: 'Stopped' },
+              { id: 'error', label: 'Error' },
+              { id: 'suspended', label: 'Suspended' },
+            ] as const
+          ).map((st) => (
             <button
+              key={st.id}
               type="button"
-              onClick={() => setViewMode('grid')}
-              aria-label="Tampilan kartu"
-              title="Tampilan Kartu"
-              className={`w-7 h-7 rounded flex items-center justify-center transition-colors cursor-pointer ${
-                viewMode === 'grid'
-                  ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
-                  : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
-              }`}
+              onClick={() => setStatusFilter(st.id)}
+              className={`zh-chip ${statusFilter === st.id ? 'on' : ''}`}
             >
-              <LayoutGrid className="w-3.5 h-3.5" />
+              {st.label}
             </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('table')}
-              aria-label="Tampilan tabel"
-              title="Tampilan Tabel"
-              className={`w-7 h-7 rounded flex items-center justify-center transition-colors cursor-pointer ${
-                viewMode === 'table'
-                  ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
-                  : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
-              }`}
-            >
-              <List className="w-3.5 h-3.5" />
-            </button>
-          </div>
+          ))}
         </div>
       </div>
 
       {/* Empty State */}
       {filteredServers.length === 0 ? (
-        <div className="py-16 px-4 rounded-xl border border-zinc-200 dark:border-zinc-800 text-center space-y-3 bg-zinc-50/50 dark:bg-zinc-900/25">
-          <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+        <div className="zh-card-lg py-14 px-5 text-center space-y-3">
+          <div className="zh-qi mx-auto !w-12 !h-12 bg-[var(--yellow)] text-[#241a00]">
+            <ZhIconServer className="w-6 h-6" />
+          </div>
+          <div className="text-[16px] font-bold text-[var(--text)]">
             {servers.length === 0 ? 'Belum ada server yang dibuat' : 'Tidak ada server yang cocok'}
           </div>
-          <p className="text-xs text-zinc-500 max-w-sm mx-auto">
+          <p className="text-[13px] text-[var(--dim)] max-w-md mx-auto">
             {servers.length === 0
               ? 'Buat server Node.js atau Python baru dengan template siap pakai untuk menjalankan aplikasi secara real-time.'
               : 'Ubah kata kunci pencarian atau filter runtime/status untuk melihat instance Anda.'}
           </p>
-          {servers.length === 0 ? (
-            <div className="pt-2">
-              <button
-                type="button"
-                onClick={openCreateModal}
-                className="h-9 px-4 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90 transition-opacity"
-              >
-                <Plus className="w-3.5 h-3.5" />
+          <div className="pt-2">
+            {servers.length === 0 ? (
+              <button type="button" onClick={openCreateModal} className="zh-btn">
+                <ZhIconPlus className="w-4 h-4" />
                 <span>Buat Server Pertama</span>
               </button>
-            </div>
-          ) : (
-            <div className="pt-2">
+            ) : (
               <button
                 type="button"
                 onClick={() => {
@@ -437,12 +420,12 @@ export default function ServersDashboardView() {
                   setRuntimeFilter('all');
                   setStatusFilter('all');
                 }}
-                className="h-8 px-3.5 rounded-md border border-zinc-300 dark:border-zinc-700 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                className="zh-btn sec sm"
               >
                 Reset Filter
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -463,110 +446,115 @@ export default function ServersDashboardView() {
               ? srv.metrics.networkTxBytesPerSec
               : 0;
 
-            const statusColorClass = isSuspended
-              ? 'text-red-600 dark:text-red-400'
+            const statusTagClass = isSuspended
+              ? 'zh-tag red'
               : srv.metrics.status === 'running'
-              ? 'text-emerald-600 dark:text-emerald-400'
+              ? 'zh-tag acc'
               : srv.metrics.status === 'error'
-              ? 'text-red-600 dark:text-red-400'
+              ? 'zh-tag red'
               : perms.isBusy
-              ? 'text-amber-600 dark:text-amber-400'
-              : 'text-zinc-500 dark:text-zinc-400';
+              ? 'zh-tag'
+              : 'zh-tag card2';
 
             return (
               <motion.div
                 key={srv.id}
-                initial={{ opacity: 0, y: 6 }}
+                initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{
                   duration: 0.16,
                   delay: Math.min(idx * 0.03, 0.18),
-                  ease: [0.16, 1, 0.3, 1],
+                  ease: [0.22, 1, 0.36, 1],
                 }}
-                whileHover={{ y: -2 }}
               >
                 <Link
                   href={`/server/${encodeURIComponent(srv.id)}`}
-                  className="group h-full bg-zinc-50/80 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800/90 hover:border-zinc-400 dark:hover:border-zinc-600 rounded-xl p-4 flex flex-col justify-between transition-colors"
+                  className="zh-row zh-row-interactive group h-full p-4 flex flex-col justify-between"
                 >
                   <div className="space-y-3 min-w-0">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-mono text-zinc-500">
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <span
+                          className={`zh-qi !w-10 !h-10 ${
+                            srv.runtime === 'nodejs'
+                              ? 'bg-[rgb(var(--acc))] text-[var(--me-t)]'
+                              : 'bg-[var(--sky)] text-[#0b2438]'
+                          }`}
+                        >
                           {srv.runtime === 'nodejs' ? (
-                            <Box className="w-3 h-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                            <Box className="w-5 h-5" />
                           ) : (
-                            <Code2 className="w-3 h-3 shrink-0 text-cyan-600 dark:text-cyan-400" />
+                            <Code2 className="w-5 h-5" />
                           )}
-                          <span>{srv.runtime === 'nodejs' ? 'Node.js' : 'Python'}</span>
-                          <span>·</span>
-                          <button
-                            type="button"
-                            onClick={(e) => handleCopyAddress(e, srv)}
-                            title="Salin alamat 127.0.0.1"
-                            className="inline-flex items-center gap-0.5 hover:text-zinc-900 dark:hover:text-zinc-200 cursor-pointer tabular-nums"
-                          >
-                            <span>:{srv.port}</span>
-                            {copiedId === srv.id ? (
-                              <Check className="w-2.5 h-2.5 text-emerald-500" />
-                            ) : (
-                              <Copy className="w-2.5 h-2.5 opacity-60" />
+                        </span>
+
+                        <div className="min-w-0">
+                          <h3 className="text-[15px] font-bold text-[var(--text)] truncate leading-tight">
+                            {srv.name}
+                          </h3>
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-mono text-[var(--dim)] mt-0.5">
+                            <span>{srv.runtime === 'nodejs' ? 'Node.js' : 'Python'}</span>
+                            <span>·</span>
+                            <button
+                              type="button"
+                              onClick={(e) => handleCopyAddress(e, srv)}
+                              title="Salin alamat 127.0.0.1"
+                              className="inline-flex items-center gap-0.5 hover:text-[var(--text)] cursor-pointer tabular-nums font-bold"
+                            >
+                              <span>:{srv.port}</span>
+                              {copiedId === srv.id ? (
+                                <Check className="w-3 h-3 text-[var(--ok)]" />
+                              ) : (
+                                <Copy className="w-3 h-3 opacity-70" />
+                              )}
+                            </button>
+                            {srv.metrics.status === 'running' && (
+                              <>
+                                <span>·</span>
+                                <span className="tabular-nums">
+                                  {formatUptimeShort(srv.metrics.uptimeSeconds)}
+                                </span>
+                              </>
                             )}
-                          </button>
-                          {srv.metrics.status === 'running' && (
-                            <>
-                              <span>·</span>
-                              <span className="tabular-nums">
-                                {formatUptimeShort(srv.metrics.uptimeSeconds)}
-                              </span>
-                            </>
-                          )}
-                          {srv.metrics.pid && (
-                            <>
-                              <span>·</span>
-                              <span className="tabular-nums">PID {srv.metrics.pid}</span>
-                            </>
-                          )}
-                        </div>
-                        <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 mt-1 truncate">
-                          {srv.name}
-                        </h3>
-                        {srv.accessRole === 'subuser' && (
-                          <div className="inline-flex items-center gap-1 text-[11px] text-cyan-600 dark:text-cyan-400 mt-0.5 truncate max-w-full">
-                            <Users className="w-3 h-3 shrink-0" />
-                            <span className="truncate">
-                              Kolaborator{srv.ownerName ? ` · Pemilik: ${srv.ownerName}` : ''}
-                            </span>
+                            {srv.metrics.pid && (
+                              <>
+                                <span>·</span>
+                                <span className="tabular-nums">PID {srv.metrics.pid}</span>
+                              </>
+                            )}
                           </div>
-                        )}
-                        {srv.description && (
-                          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
-                            {srv.description}
-                          </p>
-                        )}
+                        </div>
                       </div>
 
-                      <span className={`text-[11px] font-mono font-semibold uppercase shrink-0 ${statusColorClass}`}>
-                        {statusText}
-                      </span>
+                      <span className={`${statusTagClass} shrink-0`}>{statusText}</span>
                     </div>
 
-                    <div className="px-2.5 py-1.5 rounded-md bg-white dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800/80 font-mono text-[11px] text-zinc-600 dark:text-zinc-400 truncate">
+                    {srv.description && (
+                      <p className="text-[12px] text-[var(--dim)] truncate">{srv.description}</p>
+                    )}
+
+                    <div className="px-2.5 py-1.5 rounded-[11px] bg-[var(--card2)] border-[2px] border-[var(--ink)] font-mono text-[11px] text-[var(--text)] truncate">
                       {srv.startupCommand}
                     </div>
 
                     <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-zinc-500">
-                        <span>CPU {cpuVal.toFixed(1)}% / {srv.cpuLimitPercent}%</span>
-                        <span>{memVal.toFixed(0)} / {srv.memoryLimitMb} MB</span>
+                      <div className="flex items-center justify-between text-[11px] font-mono font-bold tabular-nums text-[var(--dim)]">
+                        <span>
+                          CPU {cpuVal.toFixed(1)}% / {srv.cpuLimitPercent}%
+                        </span>
+                        <span>
+                          {memVal.toFixed(0)} / {srv.memoryLimitMb} MB
+                        </span>
                       </div>
-                      <div className="h-1 w-full rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+                      <div className="h-2.5 w-full rounded-full bg-[var(--card2)] border-[2px] border-[var(--ink)] overflow-hidden">
                         <div
-                          className="h-full bg-cyan-600 dark:bg-cyan-400 transition-all duration-300"
+                          className={`h-full transition-all duration-300 ${
+                            memPct > 85 ? 'bg-[var(--red)]' : 'bg-[rgb(var(--acc))]'
+                          }`}
                           style={{ width: `${memPct}%` }}
                         />
                       </div>
-                      <div className="flex items-center justify-between text-[10px] font-mono tabular-nums text-zinc-400 dark:text-zinc-500">
+                      <div className="flex items-center justify-between text-[10.5px] font-mono tabular-nums text-[var(--mute)]">
                         <span>
                           Net {formatNetworkRateLabel(netRx)} ↓ / {formatNetworkRateLabel(netTx)} ↑
                         </span>
@@ -575,14 +563,14 @@ export default function ServersDashboardView() {
                     </div>
                   </div>
 
-                  <div className="pt-3.5 mt-3.5 border-t border-zinc-200 dark:border-zinc-800/80 flex items-center justify-between gap-2">
+                  <div className="pt-3 mt-3.5 border-t-[2px] border-dashed border-[rgb(var(--wpc)/0.16)] flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5">
                       {isSuspended ? (
-                        <span className="text-[11px] font-mono text-red-600 dark:text-red-400">
-                          Akses power dikunci (Suspend)
+                        <span className="text-[11px] font-mono font-bold text-[var(--red)]">
+                          Power dikunci
                         </span>
                       ) : !canPower ? (
-                        <span className="text-[11px] font-mono text-zinc-400">
+                        <span className="text-[11px] font-mono text-[var(--mute)]">
                           Akses baca-saja
                         </span>
                       ) : (
@@ -594,9 +582,9 @@ export default function ServersDashboardView() {
                               onClick={(e) => runQuickPower(e, srv, 'start')}
                               aria-label={`Jalankan ${srv.name}`}
                               title="Start"
-                              className="h-7 px-2.5 rounded-md bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+                              className="zh-btn xs"
                             >
-                              <Play className="w-3 h-3 fill-white" />
+                              <Play className="w-3 h-3 fill-current" />
                               <span>Start</span>
                             </button>
                           )}
@@ -607,7 +595,7 @@ export default function ServersDashboardView() {
                               onClick={(e) => runQuickPower(e, srv, 'restart')}
                               aria-label={`Restart ${srv.name}`}
                               title="Restart"
-                              className="w-7 h-7 rounded-md border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 disabled:opacity-40 inline-flex items-center justify-center cursor-pointer transition-colors"
+                              className="zh-btn yellow xs !px-2.5"
                             >
                               <RotateCw className="w-3 h-3" />
                             </button>
@@ -619,7 +607,7 @@ export default function ServersDashboardView() {
                               onClick={(e) => runQuickPower(e, srv, 'stop')}
                               aria-label={`Hentikan ${srv.name}`}
                               title="Stop"
-                              className="h-7 px-2.5 rounded-md border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 disabled:opacity-40 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+                              className="zh-btn sec xs"
                             >
                               <Square className="w-3 h-3" />
                               <span>Stop</span>
@@ -629,7 +617,7 @@ export default function ServersDashboardView() {
                       )}
                     </div>
 
-                    <span className="text-xs font-medium text-zinc-900 dark:text-zinc-100 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 inline-flex items-center gap-1 transition-colors shrink-0">
+                    <span className="text-xs font-bold text-[var(--text)] inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform shrink-0">
                       <span>Console</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </span>
@@ -640,21 +628,21 @@ export default function ServersDashboardView() {
           })}
         </div>
       ) : (
-        <div className="border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden bg-white dark:bg-[#0C0C0E]">
+        <div className="zh-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 text-[11px] font-semibold text-zinc-500">
-                  <th className="py-2.5 px-4">Server</th>
-                  <th className="py-2.5 px-4">Runtime / Port</th>
-                  <th className="py-2.5 px-4 text-right">CPU</th>
-                  <th className="py-2.5 px-4 text-right">RAM</th>
-                  <th className="py-2.5 px-4 text-right hidden lg:table-cell">Uptime / Net</th>
-                  <th className="py-2.5 px-4">Status</th>
-                  <th className="py-2.5 px-4 text-right">Aksi</th>
+                <tr className="border-b-[2.5px] border-[var(--ink)] bg-[var(--card2)] text-[11px] font-bold uppercase tracking-wider text-[var(--dim)]">
+                  <th className="py-3 px-4">Server</th>
+                  <th className="py-3 px-4">Runtime / Port</th>
+                  <th className="py-3 px-4 text-right">CPU</th>
+                  <th className="py-3 px-4 text-right">RAM</th>
+                  <th className="py-3 px-4 text-right hidden lg:table-cell">Uptime / Net</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
+              <tbody className="divide-y-[2px] divide-[rgb(var(--wpc)/0.1)]">
                 {filteredServers.map((srv) => {
                   const isSuspended = Boolean(srv.suspended);
                   const statusText = isSuspended ? 'SUSPENDED' : getStatusDisplayLabel(srv.metrics.status);
@@ -670,69 +658,66 @@ export default function ServersDashboardView() {
                     ? srv.metrics.networkTxBytesPerSec
                     : 0;
 
-                  const statusColorClass = isSuspended
-                    ? 'text-red-600 dark:text-red-400'
+                  const statusTagClass = isSuspended
+                    ? 'zh-tag red'
                     : srv.metrics.status === 'running'
-                    ? 'text-emerald-600 dark:text-emerald-400'
+                    ? 'zh-tag acc'
                     : srv.metrics.status === 'error'
-                    ? 'text-red-600 dark:text-red-400'
+                    ? 'zh-tag red'
                     : perms.isBusy
-                    ? 'text-amber-600 dark:text-amber-400'
-                    : 'text-zinc-500 dark:text-zinc-400';
+                    ? 'zh-tag'
+                    : 'zh-tag card2';
 
                   return (
-                    <tr key={srv.id} className="hover:bg-zinc-50/80 dark:hover:bg-zinc-900/40 transition-colors">
-                      <td className="py-2.5 px-4 max-w-[260px]">
+                    <tr key={srv.id} className="hover:bg-[var(--card2)]/65 transition-colors">
+                      <td className="py-3 px-4 max-w-[260px]">
                         <Link
                           href={`/server/${encodeURIComponent(srv.id)}`}
-                          className="font-semibold text-zinc-900 dark:text-zinc-100 hover:underline block truncate"
+                          className="font-bold text-[13.5px] text-[var(--text)] hover:underline block truncate"
                         >
                           {srv.name}
                         </Link>
-                        <div className="font-mono text-[11px] text-zinc-500 truncate">
+                        <div className="font-mono text-[11px] text-[var(--dim)] truncate">
                           {srv.startupCommand}
                         </div>
-                        {srv.accessRole === 'subuser' && (
-                          <div className="text-[10px] text-cyan-600 dark:text-cyan-400 truncate">
-                            Kolaborator{srv.ownerName ? ` · ${srv.ownerName}` : ''}
-                          </div>
-                        )}
                       </td>
-                      <td className="py-2.5 px-4 font-mono text-[11px] text-zinc-600 dark:text-zinc-400 whitespace-nowrap tabular-nums">
-                        <div>{srv.runtime === 'nodejs' ? 'Node.js' : 'Python'} · :{srv.port}</div>
+                      <td className="py-3 px-4 font-mono text-[11.5px] text-[var(--dim)] whitespace-nowrap tabular-nums">
+                        <div className="font-bold text-[var(--text)]">
+                          {srv.runtime === 'nodejs' ? 'Node.js' : 'Python'} · :{srv.port}
+                        </div>
                         {srv.metrics.pid && (
-                          <div className="text-[10px] text-zinc-400">PID {srv.metrics.pid}</div>
+                          <div className="text-[10.5px] text-[var(--mute)]">PID {srv.metrics.pid}</div>
                         )}
                       </td>
-                      <td className="py-2.5 px-4 font-mono text-[11px] text-zinc-700 dark:text-zinc-300 text-right whitespace-nowrap tabular-nums">
+                      <td className="py-3 px-4 font-mono font-bold text-[11.5px] text-[var(--text)] text-right whitespace-nowrap tabular-nums">
                         {cpuVal.toFixed(1)}% / {srv.cpuLimitPercent}%
                       </td>
-                      <td className="py-2.5 px-4 font-mono text-[11px] text-zinc-700 dark:text-zinc-300 text-right whitespace-nowrap tabular-nums">
+                      <td className="py-3 px-4 font-mono font-bold text-[11.5px] text-[var(--text)] text-right whitespace-nowrap tabular-nums">
                         {memVal.toFixed(0)} / {srv.memoryLimitMb} MB
                       </td>
-                      <td className="py-2.5 px-4 font-mono text-[11px] text-zinc-500 text-right whitespace-nowrap tabular-nums hidden lg:table-cell">
+                      <td className="py-3 px-4 font-mono text-[11px] text-[var(--dim)] text-right whitespace-nowrap tabular-nums hidden lg:table-cell">
                         <div>
                           {srv.metrics.status === 'running'
                             ? formatUptimeShort(srv.metrics.uptimeSeconds)
                             : '—'}
                         </div>
-                        <div className="text-[10px] text-zinc-400">
+                        <div className="text-[10px] text-[var(--mute)]">
                           {formatNetworkRateLabel(netRx)} / {formatNetworkRateLabel(netTx)}
                         </div>
                       </td>
-                      <td className={`py-2.5 px-4 font-mono text-[11px] font-semibold uppercase whitespace-nowrap ${statusColorClass}`}>
-                        {statusText}
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <span className={statusTagClass}>{statusText}</span>
                       </td>
-                      <td className="py-2.5 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
                           {!isSuspended && canPower && perms.canStart && (
                             <button
                               type="button"
                               disabled={rowBusy}
                               onClick={(e) => runQuickPower(e, srv, 'start')}
-                              className="h-7 px-2.5 rounded border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                              className="zh-btn xs"
                             >
-                              <Play className="w-3 h-3" />
+                              <Play className="w-3 h-3 fill-current" />
                               <span>Start</span>
                             </button>
                           )}
@@ -742,7 +727,7 @@ export default function ServersDashboardView() {
                               disabled={rowBusy}
                               onClick={(e) => runQuickPower(e, srv, 'restart')}
                               aria-label={`Restart ${srv.name}`}
-                              className="w-7 h-7 rounded border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 inline-flex items-center justify-center cursor-pointer"
+                              className="zh-btn yellow xs !px-2.5"
                             >
                               <RotateCw className="w-3 h-3" />
                             </button>
@@ -752,7 +737,7 @@ export default function ServersDashboardView() {
                               type="button"
                               disabled={rowBusy}
                               onClick={(e) => runQuickPower(e, srv, 'stop')}
-                              className="h-7 px-2.5 rounded border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                              className="zh-btn sec xs"
                             >
                               <Square className="w-3 h-3" />
                               <span>Stop</span>
@@ -760,7 +745,7 @@ export default function ServersDashboardView() {
                           )}
                           <Link
                             href={`/server/${encodeURIComponent(srv.id)}`}
-                            className="h-7 px-2.5 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 text-[11px] font-medium inline-flex items-center"
+                            className="zh-btn sec xs"
                           >
                             Buka
                           </Link>

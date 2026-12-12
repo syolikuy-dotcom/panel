@@ -12,32 +12,7 @@ import React, {
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
-import {
-  Activity,
-  Archive,
-  ArrowLeft,
-  CalendarClock,
-  ChevronRight,
-  Command as CommandIcon,
-  Cpu,
-  Database,
-  FolderOpen,
-  KeyRound,
-  LogOut,
-  Menu,
-  Monitor,
-  Moon,
-  Plus,
-  Search,
-  Server,
-  Settings,
-  ShieldCheck,
-  Sun,
-  Terminal,
-  UserCog,
-  Users,
-  X,
-} from 'lucide-react';
+import { ChevronRight, Command as CommandIcon, Menu, Monitor, X } from 'lucide-react';
 import { ApiError, apiFetch, buildAuthHeaders, setAuthToken } from '@/lib/api';
 import { hasServerPermission } from '@/lib/permissions';
 import CreateServerModal from './create-server-modal';
@@ -45,8 +20,35 @@ import CommandPalette from './command-palette';
 import ProfileModal from './profile-modal';
 import { WorkspaceBootSkeleton } from './skeletons';
 import { connectSseStream } from '@/lib/sse';
-import { saveThemeMode, useThemeMode } from '@/lib/theme';
+import {
+  ACCENT_PRESETS,
+  saveAccentColor,
+  saveThemeMode,
+  useAccentColor,
+  useThemeMode,
+} from '@/lib/theme';
 import { showErrorToast, showInfoToast } from '@/lib/alerts';
+import {
+  ZhIconActivity,
+  ZhIconBrandLogo,
+  ZhIconChart,
+  ZhIconClock,
+  ZhIconCrown,
+  ZhIconFile,
+  ZhIconGear,
+  ZhIconKey,
+  ZhIconLogout,
+  ZhIconMoon,
+  ZhIconOwnerBadge,
+  ZhIconPlus,
+  ZhIconSearch,
+  ZhIconServer,
+  ZhIconShield,
+  ZhIconSun,
+  ZhIconTerminal,
+  ZhIconUser,
+  ZhIconUsers,
+} from './zhaher-icons';
 import type {
   HostInfo,
   PublicUser,
@@ -55,15 +57,7 @@ import type {
   ServerWithMetrics,
 } from '@/lib/types';
 
-export type ServerTab =
-  | 'console'
-  | 'files'
-  | 'databases'
-  | 'backups'
-  | 'schedules'
-  | 'users'
-  | 'activity'
-  | 'settings';
+export type ServerTab = 'console' | 'files' | 'schedules' | 'activity' | 'settings';
 
 interface PanelContextValue {
   user: PublicUser;
@@ -99,6 +93,7 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
   const pathname = usePathname();
   const router = useRouter();
   const themeMode = useThemeMode();
+  const accentColor = useAccentColor();
 
   const [user, setUser] = useState<PublicUser | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
@@ -116,16 +111,13 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
   const lastStreamAtRef = useRef<number>(0);
 
   const serverMatch = pathname.match(
-    /^\/server\/([^/]+?)(?:\/(files|databases|backups|schedules|users|activity|settings))?\/?$/
+    /^\/server\/([^/]+?)(?:\/(files|schedules|activity|settings))?\/?$/
   );
   const activeServerId = serverMatch ? decodeURIComponent(serverMatch[1]) : null;
   const matchedTab = serverMatch?.[2];
   const activeServerTab: ServerTab =
     matchedTab === 'files' ||
-    matchedTab === 'databases' ||
-    matchedTab === 'backups' ||
     matchedTab === 'schedules' ||
-    matchedTab === 'users' ||
     matchedTab === 'activity' ||
     matchedTab === 'settings'
       ? matchedTab
@@ -546,56 +538,35 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
           href: `/server/${encodedServerId}`,
           label: 'Console',
           permission: 'console.read',
-          icon: Terminal,
+          icon: ZhIconTerminal,
         },
         {
           id: 'files',
           href: `/server/${encodedServerId}/files`,
           label: 'File Manager',
           permission: 'files.read',
-          icon: FolderOpen,
-        },
-        {
-          id: 'databases',
-          href: `/server/${encodedServerId}/databases`,
-          label: 'Database',
-          permission: 'databases.manage',
-          icon: Database,
-        },
-        {
-          id: 'backups',
-          href: `/server/${encodedServerId}/backups`,
-          label: 'Backup',
-          permission: 'backups.manage',
-          icon: Archive,
+          icon: ZhIconFile,
         },
         {
           id: 'schedules',
           href: `/server/${encodedServerId}/schedules`,
           label: 'Jadwal',
           permission: 'schedules.manage',
-          icon: CalendarClock,
-        },
-        {
-          id: 'users',
-          href: `/server/${encodedServerId}/users`,
-          label: 'Kolaborator',
-          permission: 'users.manage',
-          icon: Users,
+          icon: ZhIconClock,
         },
         {
           id: 'activity',
           href: `/server/${encodedServerId}/activity`,
           label: 'Aktivitas',
           permission: 'activity.read',
-          icon: Activity,
+          icon: ZhIconActivity,
         },
         {
           id: 'settings',
           href: `/server/${encodedServerId}/settings`,
           label: 'Pengaturan',
           permission: 'settings.manage',
-          icon: Settings,
+          icon: ZhIconGear,
         },
       ]
     : [];
@@ -607,22 +578,83 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
   const activeTabLabel =
     allServerTabs.find((t) => t.id === activeServerTab)?.label || 'Console';
 
+  const navLinkClass = (active: boolean) =>
+    `w-full min-h-[40px] px-3 rounded-[14px] text-[13px] font-bold flex items-center justify-between gap-2 transition-all whitespace-nowrap border-[2.5px] ${
+      active
+        ? 'bg-[rgb(var(--acc))] text-[var(--me-t)] border-[var(--ink)] shadow-[var(--sh-s)]'
+        : 'border-transparent text-[var(--dim)] hover:bg-[var(--card)] hover:text-[var(--text)] hover:border-[var(--ink)]'
+    }`;
+
+  const dockItems = [
+    {
+      id: 'home',
+      label: 'Server',
+      href: '/',
+      active: !activeServerId && !isHostRoute && !isSecurityRoute && !isAdminRoute,
+      icon: ZhIconServer,
+      badge: servers.length > 0 ? runningCount : 0,
+    },
+    {
+      id: 'host',
+      label: 'Host',
+      href: '/host',
+      active: isHostRoute,
+      icon: ZhIconChart,
+    },
+    {
+      id: 'security',
+      label: 'API',
+      href: '/security',
+      active: isSecurityRoute,
+      icon: ZhIconShield,
+    },
+    ...(user.role === 'admin'
+      ? [
+          {
+            id: 'admin',
+            label: 'Admin',
+            href: '/admin/user',
+            active: isAdminRoute,
+            icon: ZhIconCrown,
+          },
+        ]
+      : [
+          {
+            id: 'create',
+            label: 'Buat',
+            href: '#create',
+            active: false,
+            icon: ZhIconPlus,
+          },
+        ]),
+  ];
+
+  const activeDockIndex = Math.max(
+    0,
+    dockItems.findIndex((item) => item.active)
+  );
+
   const sidebarContent = (
     <>
-      <div className="h-14 px-4 border-b border-zinc-200 dark:border-zinc-800/90 flex items-center justify-between shrink-0">
+      <div className="h-16 px-4 border-b-[2.5px] border-[var(--ink)] bg-[var(--card)] flex items-center justify-between shrink-0">
         <Link
           href="/"
           onClick={() => setMobileNavOpen(false)}
-          className="text-sm font-bold tracking-tight text-zinc-950 dark:text-zinc-50 whitespace-nowrap shrink-0"
+          className="flex items-center gap-2.5 whitespace-nowrap shrink-0 group"
         >
-          cmnty
+          <span className="zh-qi !w-9 !h-9 !rounded-[12px] bg-[rgb(var(--acc))] text-[var(--ink)] group-hover:-translate-y-0.5 transition-transform">
+            <ZhIconBrandLogo className="w-5 h-5" />
+          </span>
+          <span className="text-[19px] font-bold tracking-[-0.03em] text-[var(--text)]">
+            cmnty
+          </span>
         </Link>
 
         <button
           type="button"
           onClick={() => setMobileNavOpen(false)}
           aria-label="Tutup menu"
-          className="lg:hidden w-8 h-8 rounded-md flex items-center justify-center text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800 cursor-pointer"
+          className="lg:hidden zh-ib !w-9 !h-9"
         >
           <X className="w-4 h-4" />
         </button>
@@ -635,57 +667,47 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
             setMobileNavOpen(false);
             setCommandOpen(true);
           }}
-          className="w-full h-8 px-2.5 rounded-md bg-white dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 text-xs text-zinc-500 dark:text-zinc-400 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+          className="zh-search w-full cursor-pointer hover:border-[rgb(var(--acc))]"
         >
-          <span className="flex items-center gap-2 min-w-0">
-            <Search className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Cari cepat...</span>
+          <ZhIconSearch className="w-4 h-4 text-[var(--dim)] shrink-0" />
+          <span className="flex-1 text-left text-[13px] font-semibold text-[var(--mute)] truncate">
+            Cari cepat...
           </span>
-          <kbd className="hidden sm:inline-flex items-center gap-0.5 text-[10px] font-mono text-zinc-400 shrink-0">
+          <kbd className="hidden sm:inline-flex items-center gap-0.5 text-[10.5px] font-mono font-bold px-1.5 py-0.5 rounded-[7px] bg-[var(--card2)] border border-[var(--ink)] text-[var(--dim)] shrink-0">
             <CommandIcon className="w-2.5 h-2.5" />K
           </kbd>
         </button>
       </div>
 
       <nav className="flex-1 px-3 py-2 space-y-5 overflow-y-auto" aria-label="Navigasi utama">
-        <div className="space-y-1">
-          <div className="px-2.5 pb-1 text-[11px] font-medium text-zinc-400 dark:text-zinc-500">
-            Navigasi
-          </div>
+        <div className="space-y-1.5">
+          <div className="zh-sect px-2 pb-0.5">Navigasi</div>
 
           <Link
             href="/"
             onClick={() => setMobileNavOpen(false)}
-            className={`w-full h-9 px-2.5 rounded-md text-xs font-medium flex items-center justify-between gap-2 transition-colors whitespace-nowrap ${
+            className={navLinkClass(
               !activeServerId && !isAdminRoute && !isHostRoute && !isSecurityRoute
-                ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100'
-                : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-200'
-            }`}
+            )}
           >
             <span className="flex items-center gap-2.5 min-w-0">
-              <Server className="w-4 h-4 shrink-0" />
+              <ZhIconServer className="w-4 h-4 shrink-0" />
               <span className="truncate">Daftar Server</span>
             </span>
-            <span className="text-[11px] font-mono tabular-nums opacity-75 shrink-0">
-              {servers.length}
-            </span>
+            <span className="zh-tag card2 tabular-nums shrink-0">{servers.length}</span>
           </Link>
 
           <Link
             href="/host"
             onClick={() => setMobileNavOpen(false)}
-            className={`w-full h-9 px-2.5 rounded-md text-xs font-medium flex items-center justify-between gap-2 transition-colors whitespace-nowrap ${
-              !activeServerId && isHostRoute
-                ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100'
-                : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-200'
-            }`}
+            className={navLinkClass(!activeServerId && isHostRoute)}
           >
             <span className="flex items-center gap-2.5 min-w-0">
-              <Cpu className="w-4 h-4 shrink-0" />
+              <ZhIconChart className="w-4 h-4 shrink-0" />
               <span className="truncate">Resource Host</span>
             </span>
             {hostInfo && (
-              <span className="text-[11px] font-mono tabular-nums opacity-75 shrink-0">
+              <span className="zh-tag sky tabular-nums shrink-0">
                 {Math.round(hostInfo.hostCpuPercent)}%
               </span>
             )}
@@ -694,61 +716,54 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
           <Link
             href="/security"
             onClick={() => setMobileNavOpen(false)}
-            className={`w-full h-9 px-2.5 rounded-md text-xs font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap ${
-              !activeServerId && isSecurityRoute
-                ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100'
-                : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-200'
-            }`}
+            className={navLinkClass(!activeServerId && isSecurityRoute)}
           >
-            <ShieldCheck className="w-4 h-4 shrink-0" />
-            <span className="truncate">Keamanan &amp; API</span>
+            <span className="flex items-center gap-2.5 min-w-0">
+              <ZhIconShield className="w-4 h-4 shrink-0" />
+              <span className="truncate">Keamanan &amp; API</span>
+            </span>
           </Link>
 
           {user.role === 'admin' && (
-            <>
+            <div className="pt-2 space-y-1.5">
+              <div className="zh-sect px-2 pb-0.5">Admin Panel</div>
               <Link
                 href="/admin/user"
                 onClick={() => setMobileNavOpen(false)}
-                className={`w-full h-9 px-2.5 rounded-md text-xs font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap ${
-                  !activeServerId && activeAdminSection === 'users'
-                    ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-200'
-                }`}
+                className={navLinkClass(!activeServerId && activeAdminSection === 'users')}
               >
-                <Users className="w-4 h-4 shrink-0" />
-                <span className="truncate">Kelola User</span>
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <ZhIconUsers className="w-4 h-4 shrink-0" />
+                  <span className="truncate">Kelola User</span>
+                </span>
               </Link>
               <Link
                 href="/admin/server"
                 onClick={() => setMobileNavOpen(false)}
-                className={`w-full h-9 px-2.5 rounded-md text-xs font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap ${
-                  !activeServerId && activeAdminSection === 'servers'
-                    ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-200'
-                }`}
+                className={navLinkClass(!activeServerId && activeAdminSection === 'servers')}
               >
-                <Activity className="w-4 h-4 shrink-0" />
-                <span className="truncate">Kelola Server</span>
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <ZhIconActivity className="w-4 h-4 shrink-0" />
+                  <span className="truncate">Kelola Server</span>
+                </span>
               </Link>
               <Link
                 href="/admin/api"
                 onClick={() => setMobileNavOpen(false)}
-                className={`w-full h-9 px-2.5 rounded-md text-xs font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap ${
-                  !activeServerId && activeAdminSection === 'api'
-                    ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-200'
-                }`}
+                className={navLinkClass(!activeServerId && activeAdminSection === 'api')}
               >
-                <KeyRound className="w-4 h-4 shrink-0" />
-                <span className="truncate">Application API</span>
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <ZhIconKey className="w-4 h-4 shrink-0" />
+                  <span className="truncate">Application API</span>
+                </span>
               </Link>
-            </>
+            </div>
           )}
         </div>
 
         {activeServerId && (
-          <div className="space-y-1 pt-3 border-t border-zinc-200 dark:border-zinc-800/90">
-            <div className="px-2.5 pb-1 text-[11px] font-medium text-zinc-400 dark:text-zinc-500 truncate">
+          <div className="space-y-1.5 pt-3 border-t-[2px] border-dashed border-[rgb(var(--wpc)/0.16)]">
+            <div className="zh-sect px-2 pb-0.5 truncate">
               {activeServer ? activeServer.name : activeServerId}
             </div>
             {serverTabs.map((tab) => {
@@ -759,14 +774,12 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
                   key={tab.id}
                   href={tab.href}
                   onClick={() => setMobileNavOpen(false)}
-                  className={`w-full h-9 px-2.5 rounded-md text-xs font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap ${
-                    isActive
-                      ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100'
-                      : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-200'
-                  }`}
+                  className={navLinkClass(isActive)}
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{tab.label}</span>
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{tab.label}</span>
+                  </span>
                 </Link>
               );
             })}
@@ -774,12 +787,12 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
         )}
 
         {servers.length > 0 && (
-          <div className="space-y-1 pt-3 border-t border-zinc-200 dark:border-zinc-800/90">
-            <div className="px-2.5 pb-1 flex items-center justify-between text-[11px] font-medium text-zinc-400 dark:text-zinc-500">
+          <div className="space-y-1.5 pt-3 border-t-[2px] border-dashed border-[rgb(var(--wpc)/0.16)]">
+            <div className="zh-sect px-2 pb-0.5 justify-between">
               <span>Akses Cepat</span>
-              <span className="font-mono tabular-nums">{runningCount} aktif</span>
+              <span className="font-mono tabular-nums text-[var(--text)]">{runningCount} aktif</span>
             </div>
-            <div className="space-y-0.5 max-h-48 overflow-y-auto pr-0.5">
+            <div className="space-y-1 max-h-44 overflow-y-auto pr-0.5">
               {servers.slice(0, 8).map((srv) => {
                 const isSelected = activeServerId === srv.id;
                 const isRunning = srv.metrics.status === 'running';
@@ -789,20 +802,20 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
                     key={srv.id}
                     href={`/server/${encodeURIComponent(srv.id)}`}
                     onClick={() => setMobileNavOpen(false)}
-                    className={`w-full h-8 px-2.5 rounded-md text-xs flex items-center justify-between gap-2 transition-colors ${
+                    className={`w-full min-h-[34px] px-2.5 rounded-[12px] text-[12.5px] font-bold flex items-center justify-between gap-2 border-[2px] transition-all ${
                       isSelected
-                        ? 'bg-zinc-200/80 dark:bg-zinc-800/80 text-zinc-950 dark:text-zinc-50 font-medium'
-                        : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/50 dark:hover:bg-zinc-900/70 hover:text-zinc-900 dark:hover:text-zinc-200'
+                        ? 'bg-[var(--card)] border-[var(--ink)] text-[var(--text)] shadow-[var(--sh-s)]'
+                        : 'border-transparent text-[var(--dim)] hover:bg-[var(--card)] hover:text-[var(--text)]'
                     }`}
                   >
                     <span className="truncate">{srv.name}</span>
                     <span
-                      className={`text-[10px] font-mono tabular-nums shrink-0 ${
+                      className={`text-[11px] font-mono font-bold tabular-nums shrink-0 ${
                         isRunning
-                          ? 'text-emerald-600 dark:text-emerald-400'
+                          ? 'text-[var(--ok)]'
                           : isErr
-                          ? 'text-red-600 dark:text-red-400'
-                          : 'text-zinc-400 dark:text-zinc-500'
+                          ? 'text-[var(--red)]'
+                          : 'text-[var(--mute)]'
                       }`}
                     >
                       :{srv.port}
@@ -815,17 +828,43 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
         )}
       </nav>
 
-      <div className="p-3 border-t border-zinc-200 dark:border-zinc-800/90 space-y-2.5 shrink-0">
+      <div className="p-3 border-t-[2.5px] border-[var(--ink)] bg-[var(--card)] space-y-2.5 shrink-0">
+        {/* Accent Color Presets */}
+        <div className="flex items-center justify-between px-1">
+          <span className="text-[11px] font-bold text-[var(--dim)] uppercase tracking-wider">
+            Aksen
+          </span>
+          <div className="flex items-center gap-1.5" role="group" aria-label="Warna aksen">
+            {ACCENT_PRESETS.map((preset) => {
+              const on = accentColor === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  title={preset.label}
+                  aria-label={`Warna aksen ${preset.label}`}
+                  onClick={() => saveAccentColor(preset.id)}
+                  style={{ backgroundColor: preset.swatch }}
+                  className={`w-5 h-5 rounded-full border-[2px] border-[var(--ink)] transition-transform cursor-pointer ${
+                    on ? 'scale-120 ring-2 ring-[var(--text)] ring-offset-1 ring-offset-[var(--card)]' : 'hover:scale-110'
+                  }`}
+                />
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Theme Mode Switcher */}
         <div
           role="radiogroup"
           aria-label="Pilih tema tampilan"
-          className="grid grid-cols-3 gap-1 p-1 rounded-md bg-zinc-200/60 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800"
+          className="zh-seg w-full grid grid-cols-3"
         >
           {(
             [
-              { id: 'light', label: 'Light', icon: Sun },
-              { id: 'dark', label: 'Dark', icon: Moon },
-              { id: 'system', label: 'System', icon: Monitor },
+              { id: 'light', label: 'Terang', icon: ZhIconSun },
+              { id: 'dark', label: 'Gelap', icon: ZhIconMoon },
+              { id: 'system', label: 'Sistem', icon: Monitor },
             ] as const
           ).map((opt) => {
             const Icon = opt.icon;
@@ -839,11 +878,7 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
                 aria-label={`Tema ${opt.label}`}
                 title={opt.label}
                 onClick={() => saveThemeMode(opt.id)}
-                className={`h-7 rounded flex items-center justify-center transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
-                    : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
-                }`}
+                className={active ? 'on !min-h-[30px]' : '!min-h-[30px]'}
               >
                 <Icon className="w-3.5 h-3.5" />
               </button>
@@ -851,7 +886,8 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
           })}
         </div>
 
-        <div className="flex items-center justify-between gap-2 px-1">
+        {/* User Profile Row */}
+        <div className="flex items-center justify-between gap-2 pt-0.5">
           <button
             type="button"
             onClick={() => {
@@ -859,14 +895,19 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
               setProfileOpen(true);
             }}
             title="Pengaturan akun & password"
-            className="min-w-0 flex-1 text-left rounded-md px-1.5 py-1 -mx-1.5 hover:bg-zinc-200/60 dark:hover:bg-zinc-900 transition-colors cursor-pointer group"
+            className="min-w-0 flex-1 flex items-center gap-2.5 text-left rounded-[13px] px-2 py-1.5 bg-[var(--card2)] border-[2px] border-[var(--ink)] hover:-translate-y-0.5 transition-transform cursor-pointer"
           >
-            <div className="text-xs font-semibold truncate flex items-center gap-1.5 text-zinc-900 dark:text-zinc-100">
-              <span className="truncate">{user.name}</span>
-              <UserCog className="w-3 h-3 text-zinc-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
-            </div>
-            <div className="text-[11px] text-zinc-500 truncate font-mono">
-              {user.role === 'admin' ? `admin · ${user.email}` : user.email}
+            <span className="w-8 h-8 rounded-full bg-[rgb(var(--acc))] text-[var(--me-t)] border-[2px] border-[var(--ink)] grid place-items-center font-bold text-xs shrink-0">
+              {user.name.slice(0, 1).toUpperCase()}
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="text-[12.5px] font-bold truncate flex items-center gap-1 text-[var(--text)]">
+                <span className="truncate">{user.name}</span>
+                {user.role === 'admin' && <ZhIconOwnerBadge className="w-3.5 h-3.5 shrink-0" />}
+              </div>
+              <div className="text-[11px] text-[var(--dim)] truncate font-mono">
+                {user.email}
+              </div>
             </div>
           </button>
 
@@ -875,9 +916,9 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
             onClick={handleLogout}
             aria-label="Keluar dari akun"
             title="Keluar"
-            className="w-8 h-8 rounded-md flex items-center justify-center text-zinc-500 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer shrink-0"
+            className="zh-ib !w-10 !h-10 text-[var(--red)] hover:bg-[var(--red)] hover:text-white"
           >
-            <LogOut className="w-4 h-4" />
+            <ZhIconLogout className="w-4 h-4" />
           </button>
         </div>
       </div>
@@ -886,7 +927,7 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
 
   return (
     <PanelContext.Provider value={contextValue}>
-      <div className="min-h-screen bg-white dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100 flex overflow-x-clip">
+      <div className="min-h-dvh text-[var(--text)] flex overflow-x-clip">
         <AnimatePresence>
           {mobileNavOpen && (
             <motion.div
@@ -895,7 +936,7 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.15 }}
-              className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px] lg:hidden"
+              className="fixed inset-0 z-40 bg-black/50 lg:hidden"
               onClick={() => setMobileNavOpen(false)}
               aria-hidden="true"
             />
@@ -903,7 +944,7 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
         </AnimatePresence>
 
         {/* Desktop Sidebar */}
-        <aside className="hidden lg:flex lg:sticky lg:top-0 lg:h-screen w-60 shrink-0 bg-zinc-50 dark:bg-[#0C0C0E] border-r border-zinc-200 dark:border-zinc-800/90 flex-col">
+        <aside className="hidden lg:flex lg:sticky lg:top-0 lg:h-dvh w-[264px] shrink-0 bg-[var(--bg2)] border-r-[2.5px] border-[var(--ink)] flex-col">
           {sidebarContent}
         </aside>
 
@@ -915,8 +956,8 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
-              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-              className="fixed inset-y-0 left-0 z-50 w-64 bg-zinc-50 dark:bg-[#0C0C0E] border-r border-zinc-200 dark:border-zinc-800/90 flex flex-col lg:hidden shadow-2xl"
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="fixed inset-y-0 left-0 z-50 w-[278px] bg-[var(--bg2)] border-r-[2.5px] border-[var(--ink)] flex flex-col lg:hidden shadow-[8px_0_0_var(--ink)]"
             >
               {sidebarContent}
             </motion.aside>
@@ -924,28 +965,28 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
         </AnimatePresence>
 
         <div className="flex-1 min-w-0 flex flex-col">
-          <header className="h-14 border-b border-zinc-200 dark:border-zinc-800/90 px-3 sm:px-6 flex items-center justify-between gap-4 bg-white/80 dark:bg-[#09090B]/85 backdrop-blur-sm sticky top-0 z-30">
+          <header className="h-16 border-b-[2.5px] border-[var(--ink)] px-3 sm:px-6 flex items-center justify-between gap-3 bg-[var(--card)] shadow-[var(--sh-s)] sticky top-0 z-30">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(true)}
                 aria-label="Buka menu"
-                className="lg:hidden w-8 h-8 rounded-md bg-zinc-100 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-800 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                className="lg:hidden zh-ib !w-10 !h-10"
               >
                 <Menu className="w-4 h-4" />
               </button>
 
-              <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs min-w-0">
+              <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[13px] min-w-0">
                 <Link
                   href="/"
-                  className={`text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors whitespace-nowrap shrink-0 ${
+                  className={`font-semibold text-[var(--dim)] hover:text-[var(--text)] transition-colors whitespace-nowrap shrink-0 ${
                     activeServerId || (isAdminRoute && user.role === 'admin') ? 'hidden sm:inline' : ''
                   }`}
                 >
                   Panel
                 </Link>
                 <ChevronRight
-                  className={`w-3.5 h-3.5 text-zinc-400 shrink-0 ${
+                  className={`w-3.5 h-3.5 text-[var(--mute)] shrink-0 ${
                     activeServerId || (isAdminRoute && user.role === 'admin') ? 'hidden sm:inline' : ''
                   }`}
                 />
@@ -953,81 +994,137 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
                   <>
                     <Link
                       href={`/server/${encodedServerId}`}
-                      className="font-semibold text-zinc-900 dark:text-zinc-100 hover:underline truncate max-w-[140px] sm:max-w-xs"
+                      className="font-bold text-[var(--text)] hover:underline truncate max-w-[140px] sm:max-w-xs"
                     >
                       {activeServer ? activeServer.name : activeServerId}
                     </Link>
-                    <ChevronRight className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                    <span className="text-zinc-600 dark:text-zinc-400 whitespace-nowrap shrink-0">
-                      {activeTabLabel}
-                    </span>
+                    <ChevronRight className="w-3.5 h-3.5 text-[var(--mute)] shrink-0" />
+                    <span className="zh-tag acc shrink-0">{activeTabLabel}</span>
                   </>
                 ) : isAdminRoute && user.role === 'admin' ? (
                   <>
                     <Link
                       href="/admin/user"
-                      className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors whitespace-nowrap shrink-0"
+                      className="font-semibold text-[var(--dim)] hover:text-[var(--text)] transition-colors whitespace-nowrap shrink-0"
                     >
-                      Manajemen
+                      Admin
                     </Link>
-                    <ChevronRight className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                    <span className="font-semibold text-zinc-900 dark:text-zinc-100 whitespace-nowrap truncate">
+                    <ChevronRight className="w-3.5 h-3.5 text-[var(--mute)] shrink-0" />
+                    <span className="font-bold text-[var(--text)] whitespace-nowrap truncate">
                       {activeAdminSection === 'api'
                         ? 'Application API'
                         : activeAdminSection === 'servers'
-                        ? 'Server'
-                        : 'User'}
+                        ? 'Kelola Server'
+                        : 'Kelola User'}
                     </span>
                   </>
                 ) : isHostRoute ? (
-                  <span className="font-semibold text-zinc-900 dark:text-zinc-100 whitespace-nowrap truncate">
+                  <span className="font-bold text-[var(--text)] whitespace-nowrap truncate">
                     Resource Host
                   </span>
                 ) : isSecurityRoute ? (
-                  <span className="font-semibold text-zinc-900 dark:text-zinc-100 whitespace-nowrap truncate">
+                  <span className="font-bold text-[var(--text)] whitespace-nowrap truncate">
                     Keamanan &amp; API
                   </span>
                 ) : (
-                  <span className="font-semibold text-zinc-900 dark:text-zinc-100 whitespace-nowrap truncate">
-                    Daftar Server
+                  <span className="font-bold text-[var(--text)] whitespace-nowrap truncate">
+                    Beranda Server
                   </span>
                 )}
               </nav>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => saveThemeMode(themeMode === 'dark' ? 'light' : 'dark')}
+                aria-label="Ganti mode terang atau gelap"
+                title="Ganti Tema"
+                className="lg:hidden zh-ib !w-10 !h-10"
+              >
+                {themeMode === 'dark' ? (
+                  <ZhIconSun className="w-4 h-4" />
+                ) : (
+                  <ZhIconMoon className="w-4 h-4" />
+                )}
+              </button>
+
               {activeServerId ? (
-                <Link
-                  href="/"
-                  className="h-8 px-3 rounded-md bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-                  <span>Semua Server</span>
+                <Link href="/" className="zh-btn sec sm">
+                  <ZhIconServer className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline">Semua Server</span>
+                  <span className="sm:hidden">Beranda</span>
                 </Link>
               ) : (
                 <button
                   type="button"
                   onClick={openCreateModal}
-                  className="h-8 px-3.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 hover:opacity-90 text-xs font-medium inline-flex items-center gap-1.5 transition-opacity cursor-pointer whitespace-nowrap shrink-0"
+                  className="zh-btn sm"
                 >
-                  <Plus className="w-3.5 h-3.5 shrink-0" />
+                  <ZhIconPlus className="w-4 h-4 shrink-0" />
                   <span>Buat Server</span>
                 </button>
               )}
             </div>
           </header>
 
-          <main className="flex-1 min-w-0 p-4 sm:p-6 max-w-6xl w-full mx-auto">
+          <main className="flex-1 min-w-0 p-4 sm:p-6 pb-28 lg:pb-10 max-w-6xl w-full mx-auto">
             <motion.div
               key={pathname}
-              initial={{ opacity: 0, y: 4 }}
+              initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             >
               {children}
             </motion.div>
           </main>
         </div>
+
+        {/* Zhaher Mobile Floating Dock */}
+        {!activeServerId && (
+          <nav className="zh-dock lg:hidden" aria-label="Menu utama">
+            <span
+              className="zh-dock-pill"
+              style={{
+                width: `calc((100% - 12px) / ${dockItems.length})`,
+                transform: `translateX(${activeDockIndex * 100}%)`,
+              }}
+            />
+            {dockItems.map((item) => {
+              const Icon = item.icon;
+              if (item.id === 'create') {
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={openCreateModal}
+                    className="relative z-10 flex-1 min-w-0 h-[54px] rounded-[20px] flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-bold text-[var(--dim)] cursor-pointer"
+                  >
+                    <Icon className="w-5 h-5" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              }
+              return (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  className={`relative z-10 flex-1 min-w-0 h-[54px] rounded-[20px] flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-bold transition-colors ${
+                    item.active ? 'text-[var(--me-t)]' : 'text-[var(--dim)]'
+                  }`}
+                >
+                  <Icon className={`w-5 h-5 transition-transform ${item.active ? 'scale-110' : ''}`} />
+                  <span>{item.label}</span>
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span className="absolute top-1 left-[calc(50%+6px)] min-w-[17px] h-[17px] px-1 rounded-full bg-[var(--yellow)] text-[#241a00] border-[1.5px] border-[var(--ink)] text-[9.5px] font-bold grid place-items-center tabular-nums">
+                      {item.badge}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
+        )}
 
         <CreateServerModal
           open={createOpen}

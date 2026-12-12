@@ -38,8 +38,6 @@ const createKeySchema = z.object({
         'servers:read',
         'servers:write',
         'files:write',
-        'databases:write',
-        'backups:write',
         'schedules:write',
       ])
     )

@@ -16,11 +16,8 @@ export type ServerPermission =
   | 'power.control'
   | 'files.read'
   | 'files.write'
-  | 'databases.manage'
-  | 'backups.manage'
   | 'schedules.manage'
   | 'settings.manage'
-  | 'users.manage'
   | 'activity.read';
 
 export interface UserRecord {
@@ -83,63 +80,9 @@ export interface ServerRuntimeMetrics {
 
 export interface ServerWithMetrics extends ServerConfig {
   metrics: ServerRuntimeMetrics;
-  accessRole?: 'owner' | 'admin' | 'subuser';
+  accessRole?: 'owner' | 'admin';
   permissions?: ServerPermission[];
   ownerName?: string;
-}
-
-export interface ServerSubuser {
-  id: string;
-  serverId: string;
-  userId: string;
-  email: string;
-  name: string;
-  permissions: ServerPermission[];
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface ServerBackup {
-  id: string;
-  serverId: string;
-  name: string;
-  filename: string;
-  sizeBytes: number;
-  fileCount: number;
-  sha256: string;
-  locked: boolean;
-  createdBy: string;
-  createdAt: string;
-}
-
-export interface ServerDatabase {
-  id: string;
-  serverId: string;
-  name: string;
-  username: string;
-  password: string;
-  host: string;
-  port: number;
-  engine: 'sqlite';
-  filename: string;
-  createdBy: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface DatabaseTableInfo {
-  name: string;
-  rowCount: number;
-  columns: { name: string; type: string; notnull: boolean; pk: boolean }[];
-}
-
-export interface DatabaseQueryResult {
-  columns: string[];
-  rows: Record<string, unknown>[];
-  changes: number;
-  lastInsertRowid: number | null;
-  durationMs: number;
-  truncated: boolean;
 }
 
 export type ScheduleFrequency = 'every_15m' | 'hourly' | 'every_6h' | 'daily';
@@ -148,7 +91,6 @@ export type ScheduleActionType =
   | 'power_start'
   | 'power_stop'
   | 'power_restart'
-  | 'backup'
   | 'console_command';
 
 export interface ServerSchedule {
@@ -172,8 +114,6 @@ export type ApiKeyScope =
   | 'servers:read'
   | 'servers:write'
   | 'files:write'
-  | 'databases:write'
-  | 'backups:write'
   | 'schedules:write';
 
 export interface ApiKeyRecord {
@@ -228,10 +168,7 @@ export type AuditLogCategory =
   | 'power'
   | 'console'
   | 'files'
-  | 'database'
-  | 'backup'
   | 'schedule'
-  | 'subuser'
   | 'settings'
   | 'security'
   | 'api'

@@ -5,9 +5,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { id as idLocale } from 'date-fns/locale';
 import {
   Activity,
-  Archive,
   CalendarClock,
-  Database,
   FolderOpen,
   KeyRound,
   Power,
@@ -15,7 +13,6 @@ import {
   Search,
   Settings,
   Terminal,
-  Users,
   X,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
@@ -32,10 +29,7 @@ const CATEGORY_TABS: { id: 'all' | AuditLogCategory; label: string }[] = [
   { id: 'all', label: 'Semua' },
   { id: 'power', label: 'Power' },
   { id: 'files', label: 'Files' },
-  { id: 'database', label: 'Database' },
-  { id: 'backup', label: 'Backup' },
   { id: 'schedule', label: 'Jadwal' },
-  { id: 'subuser', label: 'Kolaborator' },
   { id: 'settings', label: 'Pengaturan' },
   { id: 'console', label: 'Console' },
   { id: 'api', label: 'API' },
@@ -47,14 +41,8 @@ function getCategoryIcon(cat: AuditLogCategory) {
       return Power;
     case 'files':
       return FolderOpen;
-    case 'database':
-      return Database;
-    case 'backup':
-      return Archive;
     case 'schedule':
       return CalendarClock;
-    case 'subuser':
-      return Users;
     case 'settings':
       return Settings;
     case 'console':
@@ -63,6 +51,21 @@ function getCategoryIcon(cat: AuditLogCategory) {
       return KeyRound;
     default:
       return Activity;
+  }
+}
+
+function getCategoryTileBg(cat: AuditLogCategory): string {
+  switch (cat) {
+    case 'power':
+      return 'bg-[rgb(var(--acc))] text-[var(--me-t)]';
+    case 'files':
+      return 'bg-[var(--yellow)] text-[#241a00]';
+    case 'schedule':
+      return 'bg-[var(--sky)] text-[#0b2438]';
+    case 'api':
+      return 'bg-[var(--pink)] text-[#360c20]';
+    default:
+      return 'bg-[var(--card2)] text-[var(--text)]';
   }
 }
 
@@ -133,11 +136,11 @@ export default function ServerActivityTab({ serverId }: ServerActivityTabProps) 
   }, [activityVersion, fetchLogs]);
 
   return (
-    <div className="space-y-4 max-w-5xl mx-auto pb-12">
+    <div className="space-y-4 pb-12">
       {/* Filter Toolbar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div
-          className="flex items-center gap-1 p-1 rounded-md bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 overflow-x-auto"
+          className="flex items-center gap-2 overflow-x-auto pb-1"
           role="group"
           aria-label="Filter kategori log aktivitas"
         >
@@ -146,11 +149,7 @@ export default function ServerActivityTab({ serverId }: ServerActivityTabProps) 
               key={tab.id}
               type="button"
               onClick={() => setCategory(tab.id)}
-              className={`h-7 px-2.5 rounded text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                category === tab.id
-                  ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
-              }`}
+              className={`zh-chip ${category === tab.id ? 'on' : ''}`}
             >
               {tab.label}
             </button>
@@ -158,22 +157,22 @@ export default function ServerActivityTab({ serverId }: ServerActivityTabProps) 
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <div className="relative flex-1 sm:w-56">
-            <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="zh-search !h-10 flex-1 sm:w-56">
+            <Search className="w-3.5 h-3.5 text-[var(--dim)] shrink-0" />
             <input
               type="text"
               aria-label="Cari aktivitas"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari aktor, aksi, detail..."
-              className="w-full h-9 pl-8 pr-7 rounded-md bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-cyan-600"
+              className="!text-xs"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery('')}
                 aria-label="Hapus pencarian"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 cursor-pointer"
+                className="text-[var(--dim)] hover:text-[var(--text)] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -184,7 +183,7 @@ export default function ServerActivityTab({ serverId }: ServerActivityTabProps) 
             type="button"
             onClick={() => void fetchLogs()}
             disabled={loading}
-            className="h-9 px-3 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            className="zh-btn sec sm"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -193,10 +192,10 @@ export default function ServerActivityTab({ serverId }: ServerActivityTabProps) 
       </div>
 
       {/* Activity Table */}
-      <div className="border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden bg-white dark:bg-[#0C0C0E]">
-        <div className="px-4 py-2.5 bg-zinc-50 dark:bg-zinc-900/60 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+      <div className="zh-card overflow-hidden">
+        <div className="px-4 py-3 bg-[var(--card2)] border-b-[2.5px] border-[var(--ink)] flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[var(--text)]">
           <span>Jejak Audit Server ({logs.length})</span>
-          <span className="text-[11px] font-normal text-zinc-500">
+          <span className="text-[11px] font-normal text-[var(--dim)]">
             Menampilkan hingga 200 kejadian terbaru
           </span>
         </div>
@@ -206,50 +205,52 @@ export default function ServerActivityTab({ serverId }: ServerActivityTabProps) 
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="flex items-center justify-between gap-3 py-1.5">
                 <div className="space-y-1.5 flex-1">
-                  <ShimmerBlock className="h-3.5 w-64 max-w-full" />
-                  <ShimmerBlock className="h-3 w-44" />
+                  <ShimmerBlock className="h-3.5 w-64 max-w-full rounded" />
+                  <ShimmerBlock className="h-3 w-44 rounded" />
                 </div>
-                <ShimmerBlock className="h-3 w-28" />
+                <ShimmerBlock className="h-3 w-28 rounded" />
               </div>
             ))}
           </div>
         ) : logs.length === 0 ? (
           <div className="py-14 px-4 text-center space-y-2">
-            <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+            <div className="text-[14px] font-bold text-[var(--text)]">
               Belum ada catatan aktivitas
             </div>
-            <p className="text-xs text-zinc-500 max-w-md mx-auto">
-              Semua perubahan konfigurasi, aksi power, operasi file, backup, jadwal, dan manajemen akses akan terekam otomatis di sini.
+            <p className="text-xs text-[var(--dim)] max-w-md mx-auto">
+              Semua perubahan konfigurasi, aksi power, operasi file, jadwal, dan perintah console akan terekam otomatis di sini.
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
+          <div className="divide-y-[2px] divide-[rgb(var(--wpc)/0.1)]">
             {logs.map((entry) => {
               const Icon = getCategoryIcon(entry.category);
               return (
                 <div
                   key={entry.id}
-                  className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/35 transition-colors"
+                  className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-[var(--card2)]/60 transition-colors"
                 >
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <Icon className="w-3.5 h-3.5 text-zinc-400 shrink-0 mt-0.5" />
+                  <div className="flex items-start gap-3 min-w-0">
+                    <span className={`zh-qi !w-8 !h-8 !rounded-[10px] ${getCategoryTileBg(entry.category)}`}>
+                      <Icon className="w-3.5 h-3.5" />
+                    </span>
                     <div className="min-w-0 space-y-0.5">
-                      <div className="text-xs font-medium text-zinc-900 dark:text-zinc-100 break-words">
+                      <div className="text-[13px] font-bold text-[var(--text)] break-words">
                         {entry.detail}
                       </div>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-500">
-                        <span>{entry.actorName}</span>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--dim)]">
+                        <span className="font-bold text-[var(--text)]">{entry.actorName}</span>
                         <span>·</span>
                         <span className="font-mono">{entry.actorEmail}</span>
                         <span>·</span>
-                        <span className="font-mono text-zinc-400">{entry.action}</span>
+                        <span className="font-mono">{entry.action}</span>
                         <span>·</span>
-                        <span className="font-mono text-zinc-400">IP {entry.ip}</span>
+                        <span className="font-mono">IP {entry.ip}</span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="text-[11px] font-mono text-zinc-500 whitespace-nowrap shrink-0 sm:text-right pl-6 sm:pl-0 tabular-nums">
+                  <div className="text-[11px] font-mono text-[var(--dim)] whitespace-nowrap shrink-0 sm:text-right pl-11 sm:pl-0 tabular-nums">
                     {formatTimestamp(entry.timestamp)}
                   </div>
                 </div>

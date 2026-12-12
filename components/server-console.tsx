@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   Check,
@@ -10,15 +10,11 @@ import {
   CloudUpload,
   Copy,
   Download,
-  Package,
   Pause,
   Play,
-  Plus,
-  RefreshCw,
   RotateCw,
   Search,
   Send,
-  Server,
   Skull,
   Square,
   Trash2,
@@ -34,8 +30,7 @@ import {
 } from 'recharts';
 import { apiFetch, buildAuthHeaders } from '@/lib/api';
 import { wrapTransportBody } from '@/lib/transport';
-import { usePanel } from './panel-shell';
-import { ConsoleLinesSkeleton, ShimmerBlock } from './skeletons';
+import { ConsoleLinesSkeleton } from './skeletons';
 import JqueryHighlightedText from './console-jquery-highlight';
 import { upsertConsoleLineList } from '@/lib/console-stream';
 import { connectSseStream } from '@/lib/sse';
@@ -48,6 +43,7 @@ import {
   getStatusDisplayLabel,
 } from '@/lib/console-state';
 import { showErrorToast, showInfoToast, showSuccessToast } from '@/lib/alerts';
+import { ZhIconServer, ZhIconTerminal } from './zhaher-icons';
 import type {
   ConsoleLine,
   ServerRuntimeMetrics,
@@ -59,23 +55,7 @@ interface ServerConsoleTabProps {
   isSuspended?: boolean;
   canControlPower?: boolean;
   canSendConsoleInput?: boolean;
-  canWritePackages?: boolean;
   onMetricsUpdate: (metrics: ServerRuntimeMetrics) => void;
-}
-
-interface PackageInspectorData {
-  runtime: 'nodejs' | 'python';
-  hasManifest: boolean;
-  hasNodeModules?: boolean;
-  hasVenv?: boolean;
-  dependencies: Record<string, string>;
-  devDependencies: Record<string, string>;
-  scripts: Record<string, string>;
-  requirements: string[];
-  workspaceStats: {
-    fileCount: number;
-    totalBytes: number;
-  };
 }
 
 interface MetricSample {
@@ -91,7 +71,7 @@ type StreamFilter = 'all' | 'stdout' | 'stderr' | 'system' | 'stdin';
 
 const CHART_MARGIN_DEFAULT = { top: 10, right: 8, left: -4, bottom: 6 };
 const CHART_MARGIN_NET = { top: 10, right: 8, left: 2, bottom: 6 };
-const CHART_AXIS_TICK = { fill: '#71717a', fontSize: 11 };
+const CHART_AXIS_TICK = { fill: 'var(--dim)', fontSize: 11 };
 
 const QUICK_STDIN_SNIPPETS = ['help', 'status', 'ping', 'exit'] as const;
 
@@ -196,7 +176,7 @@ const ConsoleLineRow = React.memo(function ConsoleLineRow({
   showTimestamp: boolean;
 }) {
   const tsPrefix = showTimestamp ? (
-    <span className="text-zinc-600 select-none mr-2 tabular-nums">[{formatLineTime(line.timestamp)}]</span>
+    <span className="text-slate-500 select-none mr-2 tabular-nums">[{formatLineTime(line.timestamp)}]</span>
   ) : null;
 
   if (line.stream === 'system') {
@@ -207,21 +187,21 @@ const ConsoleLineRow = React.memo(function ConsoleLineRow({
     return (
       <div className="whitespace-pre-wrap break-words min-h-5">
         {tsPrefix}
-        <span className="text-amber-400/90 select-none font-medium">[cmnty Daemon]: </span>
+        <span className="text-amber-300 select-none font-semibold">[cmnty Daemon]: </span>
         {isCrashBanner ? (
-          <JqueryHighlightedText text={line.text} defaultClass="text-red-400 font-medium" />
+          <JqueryHighlightedText text={line.text} defaultClass="text-rose-400 font-semibold" />
         ) : (
-          renderHighlightedLogText(line.text, 'text-zinc-300')
+          renderHighlightedLogText(line.text, 'text-slate-200')
         )}
       </div>
     );
   }
   if (line.stream === 'stdin') {
     return (
-      <div className="whitespace-pre-wrap break-words min-h-5 text-zinc-300">
+      <div className="whitespace-pre-wrap break-words min-h-5 text-slate-200">
         {tsPrefix}
-        <span className="select-none text-emerald-400 font-semibold mr-1.5">&gt;</span>
-        {renderHighlightedLogText(line.text.replace(/^>\s*/, ''), 'text-zinc-200')}
+        <span className="select-none text-emerald-400 font-bold mr-1.5">&gt;</span>
+        {renderHighlightedLogText(line.text.replace(/^>\s*/, ''), 'text-slate-100')}
       </div>
     );
   }
@@ -231,22 +211,22 @@ const ConsoleLineRow = React.memo(function ConsoleLineRow({
       return (
         <div className="whitespace-pre-wrap break-words min-h-5">
           {tsPrefix}
-          <span className="text-amber-400/90 select-none font-medium">[cmnty Daemon]: </span>
-          {renderHighlightedLogText(rest, 'text-zinc-300')}
+          <span className="text-amber-300 select-none font-semibold">[cmnty Daemon]: </span>
+          {renderHighlightedLogText(rest, 'text-slate-200')}
         </div>
       );
     }
     return (
       <div className="whitespace-pre-wrap break-words min-h-5">
         {tsPrefix}
-        {renderHighlightedLogText(line.text, 'text-zinc-200')}
+        {renderHighlightedLogText(line.text, 'text-slate-200')}
       </div>
     );
   }
   return (
     <div className="whitespace-pre-wrap break-words min-h-5">
       {tsPrefix}
-      {renderHighlightedLogText(line.text, 'text-zinc-200')}
+      {renderHighlightedLogText(line.text, 'text-slate-100')}
     </div>
   );
 });
@@ -269,12 +249,8 @@ export default function ServerConsoleTab({
   isSuspended = false,
   canControlPower = true,
   canSendConsoleInput = true,
-  canWritePackages = true,
   onMetricsUpdate,
 }: ServerConsoleTabProps) {
-  const { filesVersionByServer, domainVersions } = usePanel();
-  const filesVersion = filesVersionByServer[server.id] || 0;
-  const packagesVersion = domainVersions[`server:${server.id}:packages`] || 0;
   const [logs, setLogs] = useState<ConsoleLine[]>([]);
   const [streamMetrics, setStreamMetrics] = useState<ServerRuntimeMetrics | null>(null);
   const metrics = streamMetrics ?? server.metrics;
@@ -301,11 +277,6 @@ export default function ServerConsoleTab({
   const [showTimestamps, setShowTimestamps] = useState(false);
   const [logSearch, setLogSearch] = useState('');
   const [streamFilter, setStreamFilter] = useState<StreamFilter>('all');
-
-  const [pkgData, setPkgData] = useState<PackageInspectorData | null>(null);
-  const [pkgLoading, setPkgLoading] = useState(true);
-  const [pkgNameInput, setPkgNameInput] = useState('');
-  const [pkgBusy, setPkgBusy] = useState<string | null>(null);
   const [copiedAddr, setCopiedAddr] = useState(false);
 
   const terminalRef = useRef<HTMLDivElement>(null);
@@ -327,49 +298,6 @@ export default function ServerConsoleTab({
   useEffect(() => {
     onMetricsRef.current = onMetricsUpdate;
   }, [onMetricsUpdate]);
-
-  const loadPackages = useCallback(
-    async (silent = false) => {
-      if (!silent) setPkgLoading(true);
-      try {
-        const res = await apiFetch<PackageInspectorData>(
-          `/api/servers/${encodeURIComponent(server.id)}/packages`
-        );
-        setPkgData(res);
-      } catch {
-      } finally {
-        setPkgLoading(false);
-      }
-    },
-    [server.id]
-  );
-
-  useEffect(() => {
-    let active = true;
-    async function initPkg() {
-      try {
-        const res = await apiFetch<PackageInspectorData>(
-          `/api/servers/${encodeURIComponent(server.id)}/packages`
-        );
-        if (active) setPkgData(res);
-      } catch {
-      } finally {
-        if (active) setPkgLoading(false);
-      }
-    }
-    void initPkg();
-    return () => {
-      active = false;
-    };
-  }, [server.id]);
-
-  useEffect(() => {
-    if (filesVersion + packagesVersion <= 0) return;
-    const timer = setTimeout(() => {
-      void loadPackages(true);
-    }, 60);
-    return () => clearTimeout(timer);
-  }, [filesVersion, packagesVersion, loadPackages]);
 
   const appendMetricSample = (nextMetrics: ServerRuntimeMetrics) => {
     if (!nextMetrics || typeof nextMetrics !== 'object') return;
@@ -546,9 +474,7 @@ export default function ServerConsoleTab({
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
   }, [canSendInput]);
 
-  async function runPowerAction(
-    action: 'start' | 'stop' | 'restart' | 'kill'
-  ) {
+  async function runPowerAction(action: 'start' | 'stop' | 'restart' | 'kill') {
     setPowerLoading(action);
     const previousMetrics = streamMetrics;
     if (action === 'start' || action === 'restart') {
@@ -690,32 +616,6 @@ export default function ServerConsoleTab({
       setHistoryIndex(-1);
       draftCommandRef.current = '';
       setCommand('');
-    }
-  }
-
-  async function handlePackageMutation(action: 'install' | 'uninstall', targetName: string) {
-    const cleaned = targetName.trim();
-    if (!cleaned || !canWritePackages) return;
-    setPkgBusy(`${action}:${cleaned}`);
-    try {
-      await apiFetch(`/api/servers/${encodeURIComponent(server.id)}/packages`, {
-        method: 'POST',
-        body: wrapTransportBody({ action, packageName: cleaned }),
-      });
-      if (action === 'install') {
-        setPkgNameInput('');
-        void showSuccessToast('Paket dipasang', cleaned);
-      } else {
-        void showInfoToast('Paket dihapus', cleaned);
-      }
-      await loadPackages(true);
-    } catch (err) {
-      void showErrorToast(
-        action === 'install' ? 'Gagal Memasang Paket' : 'Gagal Menghapus Paket',
-        err instanceof Error ? err.message : 'Operasi paket gagal dijalankan.'
-      );
-    } finally {
-      setPkgBusy(null);
     }
   }
 
@@ -868,90 +768,92 @@ export default function ServerConsoleTab({
   }
 
   const tooltipContentStyle = {
-    backgroundColor: '#111318',
-    border: '1px solid #27272a',
-    borderRadius: '6px',
-    fontSize: '11px',
-    color: '#e4e4e7',
-    padding: '6px 8px',
+    backgroundColor: 'var(--card)',
+    border: '2.5px solid var(--ink)',
+    borderRadius: '14px',
+    fontSize: '11.5px',
+    color: 'var(--text)',
+    padding: '7px 10px',
+    boxShadow: 'var(--sh-s)',
   };
 
   return (
-    <div className="space-y-4 max-w-5xl mx-auto pb-10">
-      <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg p-2.5 sm:p-3 grid grid-cols-4 gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
+    <div className="space-y-4 pb-10">
+      {/* Power Control Bar */}
+      <div className="zh-card p-3 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         <button
           type="button"
           disabled={suspended || !canControlPower || !powerPerms.canStart || powerLoading !== null}
           onClick={() => runPowerAction('start')}
-          className="h-8 w-full px-1.5 sm:px-3 rounded bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-medium inline-flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer transition-colors whitespace-nowrap disabled:cursor-not-allowed"
+          className="zh-btn sm w-full"
         >
-          <Play className="w-3 h-3 shrink-0 fill-white text-white" />
+          <Play className="w-3.5 h-3.5 shrink-0 fill-current" />
           <span>Start</span>
         </button>
         <button
           type="button"
           disabled={suspended || !canControlPower || !powerPerms.canRestart || powerLoading !== null}
           onClick={() => runPowerAction('restart')}
-          className="h-8 w-full px-1.5 sm:px-3 rounded bg-amber-600 hover:bg-amber-700 disabled:opacity-40 text-white font-medium inline-flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer transition-colors whitespace-nowrap disabled:cursor-not-allowed"
+          className="zh-btn yellow sm w-full"
         >
-          <RotateCw className="w-3 h-3 shrink-0" />
+          <RotateCw className="w-3.5 h-3.5 shrink-0" />
           <span>Restart</span>
         </button>
         <button
           type="button"
           disabled={!canControlPower || !powerPerms.canStop || powerLoading === 'stop' || powerLoading === 'kill'}
           onClick={() => runPowerAction('stop')}
-          className="h-8 w-full px-1.5 sm:px-3 rounded bg-zinc-700 hover:bg-zinc-600 disabled:opacity-40 text-white font-medium inline-flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer transition-colors whitespace-nowrap disabled:cursor-not-allowed"
+          className="zh-btn sec sm w-full"
         >
-          <Square className="w-3 h-3 shrink-0" />
+          <Square className="w-3.5 h-3.5 shrink-0" />
           <span>Stop</span>
         </button>
         <button
           type="button"
           disabled={!canControlPower || !powerPerms.canKill || powerLoading === 'kill'}
           onClick={() => runPowerAction('kill')}
-          className="h-8 w-full px-1.5 sm:px-3 rounded bg-red-600 hover:bg-red-700 disabled:opacity-40 text-white font-medium inline-flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer transition-colors whitespace-nowrap disabled:cursor-not-allowed"
+          className="zh-btn red sm w-full"
           title="Kill paksa proses (SIGKILL)"
         >
-          <Skull className="w-3 h-3 shrink-0" />
+          <Skull className="w-3.5 h-3.5 shrink-0" />
           <span>Kill</span>
         </button>
       </div>
 
-      <div className="bg-[#09090B] border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden flex flex-col">
-        <div className="px-3 sm:px-4 py-2 bg-[#111114] border-b border-zinc-800 flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+      {/* Tactile Midnight Terminal Card */}
+      <div className="bg-[#0b1024] border-[2.5px] border-[var(--ink)] rounded-[22px] shadow-[var(--sh-l)] overflow-hidden flex flex-col">
+        <div className="px-3.5 sm:px-4 py-2.5 bg-[#151c3b] border-b-[2.5px] border-[var(--ink)] flex flex-wrap items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-2.5 text-xs font-mono">
             <span
-              className={`font-semibold uppercase text-[11px] ${
+              className={`zh-tag ${
                 metrics.status === 'running'
-                  ? 'text-emerald-400'
+                  ? 'acc'
                   : metrics.status === 'error'
-                  ? 'text-red-400'
+                  ? 'red'
                   : powerPerms.isBusy
-                  ? 'text-amber-400'
-                  : 'text-zinc-400'
+                  ? ''
+                  : 'card2'
               }`}
             >
               {statusDisplayLabel}
             </span>
-            <span className="text-zinc-600">·</span>
-            <span className="text-[11px] text-zinc-400 tabular-nums">
+            <span className="text-[11px] text-slate-300 tabular-nums">
               {filteredLogs.length === logs.length
                 ? `${logs.length} baris`
                 : `${filteredLogs.length} / ${logs.length} baris`}
             </span>
           </div>
 
-          <div className="flex items-center flex-wrap gap-1.5 sm:gap-2 text-[11px]">
+          <div className="flex items-center flex-wrap gap-1.5 text-[11px]">
             <button
               type="button"
               onClick={() => setShowTimestamps((v) => !v)}
               title="Tampilkan / sembunyikan timestamp"
               aria-pressed={showTimestamps}
-              className={`h-7 px-2 rounded border inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+              className={`h-7 px-2.5 rounded-[10px] border-[2px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
                 showTimestamps
-                  ? 'border-cyan-500/40 bg-cyan-500/10 text-cyan-300'
-                  : 'border-zinc-800 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70'
+                  ? 'border-[#070a1a] bg-[rgb(var(--acc))] text-[var(--me-t)]'
+                  : 'border-[#070a1a] bg-[#242c58] text-slate-200 hover:bg-[#2d3769]'
               }`}
             >
               <Clock className="w-3 h-3 shrink-0" />
@@ -969,10 +871,10 @@ export default function ServerConsoleTab({
               }}
               title={autoScroll ? 'Jeda auto-scroll' : 'Lanjutkan auto-scroll'}
               aria-pressed={autoScroll}
-              className={`h-7 px-2 rounded border inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+              className={`h-7 px-2.5 rounded-[10px] border-[2px] border-[#070a1a] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
                 !autoScroll
-                  ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
-                  : 'border-zinc-800 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70'
+                  ? 'bg-[#ffd45e] text-[#241a00]'
+                  : 'bg-[#242c58] text-slate-200 hover:bg-[#2d3769]'
               }`}
             >
               {autoScroll ? <Pause className="w-3 h-3 shrink-0" /> : <Play className="w-3 h-3 shrink-0" />}
@@ -983,7 +885,7 @@ export default function ServerConsoleTab({
               type="button"
               onClick={handleCopyLogs}
               title="Salin log console"
-              className="h-7 px-2 rounded border border-zinc-800 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+              className="h-7 px-2.5 rounded-[10px] border-[2px] border-[#070a1a] bg-[#242c58] text-slate-200 hover:bg-[#2d3769] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
             >
               <Copy className="w-3 h-3 shrink-0" />
               <span className="hidden sm:inline">Salin</span>
@@ -993,7 +895,7 @@ export default function ServerConsoleTab({
               type="button"
               onClick={handleDownloadLogs}
               title="Unduh log (.log)"
-              className="h-7 px-2 rounded border border-zinc-800 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+              className="h-7 px-2.5 rounded-[10px] border-[2px] border-[#070a1a] bg-[#242c58] text-slate-200 hover:bg-[#2d3769] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
             >
               <Download className="w-3 h-3 shrink-0" />
               <span className="hidden sm:inline">Unduh</span>
@@ -1003,7 +905,7 @@ export default function ServerConsoleTab({
               <button
                 type="button"
                 onClick={handleClearConsole}
-                className="h-7 px-2 rounded border border-zinc-800 text-zinc-400 hover:text-red-300 hover:border-red-500/30 hover:bg-red-500/10 inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                className="h-7 px-2.5 rounded-[10px] border-[2px] border-[#070a1a] bg-[#e5484d] text-white hover:brightness-110 font-bold inline-flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap"
               >
                 <Trash2 className="w-3 h-3 shrink-0" />
                 <span>Clear</span>
@@ -1013,25 +915,25 @@ export default function ServerConsoleTab({
         </div>
 
         {/* Log Search & Stream Filter Bar */}
-        <div className="px-3 sm:px-4 py-2 bg-[#0D0E12] border-b border-zinc-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="px-3.5 sm:px-4 py-2 bg-[#101630] border-b-[2px] border-[#070a1a] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="relative flex-1 min-w-0 sm:max-w-xs">
-            <Search className="w-3 h-3 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               aria-label="Filter teks log console"
               value={logSearch}
               onChange={(e) => setLogSearch(e.target.value)}
               placeholder="Filter log..."
-              className="w-full h-7 pl-7 pr-7 rounded bg-zinc-900/90 border border-zinc-800 text-[11px] font-mono text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-600"
+              className="w-full h-8 pl-8 pr-7 rounded-[10px] bg-[#0b1024] border-[2px] border-[#070a1a] text-[11.5px] font-mono text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[rgb(var(--acc))]"
             />
             {logSearch && (
               <button
                 type="button"
                 onClick={() => setLogSearch('')}
                 aria-label="Hapus filter log"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
               >
-                <X className="w-3 h-3" />
+                <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
@@ -1054,10 +956,10 @@ export default function ServerConsoleTab({
                 key={f.id}
                 type="button"
                 onClick={() => setStreamFilter(f.id)}
-                className={`h-6 px-2 rounded text-[11px] font-mono transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`h-7 px-2.5 rounded-[9px] text-[11px] font-mono font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   streamFilter === f.id
-                    ? 'bg-zinc-800 text-zinc-100 font-medium'
-                    : 'text-zinc-500 hover:text-zinc-300'
+                    ? 'bg-[rgb(var(--acc))] text-[var(--me-t)] border-[2px] border-[#070a1a]'
+                    : 'text-slate-400 hover:text-white hover:bg-[#1b2247]'
                 }`}
               >
                 {f.label}
@@ -1077,13 +979,13 @@ export default function ServerConsoleTab({
                 commandInputRef.current?.focus({ preventScroll: true });
               }
             }}
-            className="h-[340px] sm:h-[420px] overflow-y-auto overflow-x-hidden p-3 sm:p-4 font-mono text-[12px] leading-5 space-y-0.5 text-zinc-200 bg-[#09090B] cursor-text"
+            className="h-[340px] sm:h-[420px] overflow-y-auto overflow-x-hidden p-3.5 sm:p-4 font-mono text-[12px] leading-5 space-y-0.5 text-slate-100 bg-[#0b1024] cursor-text"
           >
             {connectingStream && logs.length === 0 ? (
               <ConsoleLinesSkeleton />
             ) : logs.length === 0 ? (
-              <div className="font-mono whitespace-pre-wrap break-words min-h-5 text-zinc-500">
-                <span className="text-amber-400/90 select-none font-medium">[cmnty Daemon]: </span>
+              <div className="font-mono whitespace-pre-wrap break-words min-h-5 text-slate-400">
+                <span className="text-amber-300 select-none font-semibold">[cmnty Daemon]: </span>
                 <span>
                   {metrics.status === 'running'
                     ? 'Server marked as running...'
@@ -1097,7 +999,7 @@ export default function ServerConsoleTab({
                 </span>
               </div>
             ) : filteredLogs.length === 0 ? (
-              <div className="font-mono text-zinc-500 py-4 text-center">
+              <div className="font-mono text-slate-400 py-4 text-center">
                 Tidak ada baris log yang cocok dengan filter saat ini.
               </div>
             ) : (
@@ -1112,7 +1014,7 @@ export default function ServerConsoleTab({
               type="button"
               onClick={jumpToBottom}
               aria-label="Scroll console to bottom"
-              className="absolute bottom-3 right-3 h-7 px-2.5 rounded bg-zinc-800/95 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-[11px] font-medium inline-flex items-center gap-1 shadow-md cursor-pointer transition-colors"
+              className="zh-btn yellow xs absolute bottom-3 right-3"
             >
               <ArrowDown className="w-3 h-3" />
               <span>Ke Bawah</span>
@@ -1121,14 +1023,16 @@ export default function ServerConsoleTab({
         </div>
 
         {canSendInput && (
-          <div className="border-t border-zinc-800/70 bg-[#0B0C0F] px-3 sm:px-3.5 py-1.5 flex items-center gap-1.5 overflow-x-auto">
-            <span className="text-[10px] font-mono text-zinc-500 shrink-0 mr-1">Quick stdin:</span>
+          <div className="border-t-[2px] border-[#070a1a] bg-[#101630] px-3.5 py-2 flex items-center gap-1.5 overflow-x-auto">
+            <span className="text-[10.5px] font-mono font-bold text-slate-400 shrink-0 mr-1">
+              Quick stdin:
+            </span>
             {QUICK_STDIN_SNIPPETS.map((snippet) => (
               <button
                 key={snippet}
                 type="button"
                 onClick={() => void submitCommandText(snippet)}
-                className="h-6 px-2 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-mono text-zinc-300 hover:text-zinc-100 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                className="h-6 px-2.5 rounded-[8px] bg-[#1b2247] hover:bg-[#2d3769] border border-[#070a1a] text-[11px] font-mono font-bold text-slate-200 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
               >
                 {snippet}
               </button>
@@ -1141,15 +1045,15 @@ export default function ServerConsoleTab({
           onClick={() => {
             if (canSendInput) commandInputRef.current?.focus({ preventScroll: true });
           }}
-          className={`group border-t border-zinc-800/90 bg-[#0C0C0E] px-3 sm:px-3.5 h-10 flex items-center gap-2 font-mono text-xs transition-colors ${
-            canSendInput ? 'focus-within:bg-[#111114] cursor-text' : 'opacity-60 cursor-not-allowed'
+          className={`group border-t-[2.5px] border-[#070a1a] bg-[#151c3b] px-3.5 h-11 flex items-center gap-2 font-mono text-xs transition-colors ${
+            canSendInput ? 'focus-within:bg-[#1b2247] cursor-text' : 'opacity-65 cursor-not-allowed'
           }`}
         >
           <ChevronsRight
-            className={`w-3.5 h-3.5 shrink-0 transition-colors ${
+            className={`w-4 h-4 shrink-0 transition-colors ${
               canSendInput
-                ? 'text-zinc-400 group-focus-within:text-amber-400'
-                : 'text-zinc-600'
+                ? 'text-slate-400 group-focus-within:text-[#ffd45e]'
+                : 'text-slate-500'
             }`}
           />
           <input
@@ -1178,13 +1082,13 @@ export default function ServerConsoleTab({
                 ? 'Kirim input ke console (Enter)...'
                 : 'Server offline — jalankan server untuk mengirim input'
             }
-            className="flex-1 min-w-0 bg-transparent text-zinc-100 placeholder:text-zinc-600 focus:outline-none disabled:cursor-not-allowed"
+            className="flex-1 min-w-0 bg-transparent text-slate-100 placeholder:text-slate-500 focus:outline-none disabled:cursor-not-allowed"
           />
           {canSendInput && (
             <button
               type="submit"
               aria-label="Kirim perintah"
-              className="h-7 px-2 rounded text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+              className="h-7 px-2.5 rounded-[9px] bg-[rgb(var(--acc))] text-[var(--me-t)] border-[2px] border-[#070a1a] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0 transition-transform active:translate-y-0.5"
             >
               <Send className="w-3 h-3" />
               <span className="text-[11px] font-sans hidden sm:inline">Kirim</span>
@@ -1193,557 +1097,344 @@ export default function ServerConsoleTab({
         </form>
       </div>
 
-      <div className="space-y-3">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
-          <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg px-3.5 py-2.5 min-w-0">
-            <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 truncate">
-              Address
-            </div>
-            <div className="text-sm sm:text-[15px] font-mono font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums mt-0.5 truncate">
-              :{server.port}
-            </div>
+      {/* 4 Live KPI Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="zh-card px-4 py-3 min-w-0">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)] truncate">
+            Address
           </div>
-
-          <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg px-3.5 py-2.5 min-w-0">
-            <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 truncate">
-              Uptime
-            </div>
-            <div className="text-sm sm:text-[15px] font-mono font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums mt-0.5 truncate">
-              {formatDuration(displayedUptimeSeconds)}
-            </div>
-          </div>
-
-          <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg px-3.5 py-2.5 min-w-0">
-            <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 truncate">
-              CPU Load
-            </div>
-            <div className="text-sm sm:text-[15px] font-mono font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums mt-0.5 truncate">
-              {safeFinite(metrics.cpuPercent).toFixed(2)}%{' '}
-              <span className="text-xs font-normal text-zinc-500 dark:text-zinc-400">
-                / {server.cpuLimitPercent}%
-              </span>
-            </div>
-          </div>
-
-          <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg px-3.5 py-2.5 min-w-0">
-            <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 truncate">
-              Memory
-            </div>
-            <div className="text-sm sm:text-[15px] font-mono font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums mt-0.5 truncate">
-              {formatMemoryValue(safeFinite(metrics.memoryMb))}{' '}
-              <span className="text-xs font-normal text-zinc-500 dark:text-zinc-400">
-                / {formatMemoryLimit(server.memoryLimitMb)}
-              </span>
-            </div>
+          <div className="text-[16px] font-mono font-bold text-[var(--text)] tabular-nums mt-0.5 truncate">
+            :{server.port}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg p-3.5 sm:p-4 flex flex-col gap-2 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
-                CPU Load
-              </h3>
-              <span className="text-[11px] font-mono text-zinc-500 tabular-nums">
-                Peak {cpuPeak.toFixed(2)}%
-              </span>
-            </div>
-            <div
-              ref={cpuChartWrapRef}
-              className="h-[176px] w-full min-w-0 overflow-hidden select-none"
-            >
-              <AreaChart
-                width={cpuChartWidth}
-                height={176}
-                data={chartData}
-                accessibilityLayer={false}
-                margin={CHART_MARGIN_DEFAULT}
-              >
-                <defs>
-                  <linearGradient
-                    id={`cpuGrad-${server.id}`}
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
-                  >
-                    <stop offset="0%" stopColor="#06b6d4" stopOpacity={0.34} />
-                    <stop offset="100%" stopColor="#06b6d4" stopOpacity={0.03} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid
-                  stroke="currentColor"
-                  className="text-zinc-200 dark:text-zinc-800"
-                  strokeDasharray="3 3"
-                  vertical={false}
-                />
-                <XAxis dataKey="time" hide />
-                <YAxis
-                  domain={[0, cpuChartMax]}
-                  ticks={cpuChartTicks}
-                  axisLine={false}
-                  tickLine={false}
-                  width={56}
-                  tick={CHART_AXIS_TICK}
-                  tickFormatter={formatCpuAxisTick}
-                />
-                <Tooltip
-                  contentStyle={tooltipContentStyle}
-                  labelStyle={{ color: '#a1a1aa', marginBottom: 2 }}
-                  formatter={(value) => [`${Number(value ?? 0).toFixed(2)}%`, 'CPU']}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="cpu"
-                  stroke="#06b6d4"
-                  strokeWidth={2}
-                  dot={false}
-                  activeDot={{ r: 3, fill: '#06b6d4' }}
-                  fill={`url(#cpuGrad-${server.id})`}
-                  isAnimationActive={false}
-                />
-              </AreaChart>
-            </div>
+        <div className="zh-card px-4 py-3 min-w-0">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)] truncate">
+            Uptime
           </div>
-
-          <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg p-3.5 sm:p-4 flex flex-col gap-2 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
-                Memory
-              </h3>
-              <span className="text-[11px] font-mono text-zinc-500 tabular-nums">
-                Peak {Math.round(ramPeak)} MiB
-              </span>
-            </div>
-            <div
-              ref={ramChartWrapRef}
-              className="h-[176px] w-full min-w-0 overflow-hidden select-none"
-            >
-              <AreaChart
-                width={ramChartWidth}
-                height={176}
-                data={chartData}
-                accessibilityLayer={false}
-                margin={CHART_MARGIN_DEFAULT}
-              >
-                <defs>
-                  <linearGradient
-                    id={`ramGrad-${server.id}`}
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
-                  >
-                    <stop offset="0%" stopColor="#06b6d4" stopOpacity={0.34} />
-                    <stop offset="100%" stopColor="#06b6d4" stopOpacity={0.03} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid
-                  stroke="currentColor"
-                  className="text-zinc-200 dark:text-zinc-800"
-                  strokeDasharray="3 3"
-                  vertical={false}
-                />
-                <XAxis dataKey="time" hide />
-                <YAxis
-                  domain={[0, ramChartMax]}
-                  ticks={ramChartTicks}
-                  axisLine={false}
-                  tickLine={false}
-                  width={58}
-                  tick={CHART_AXIS_TICK}
-                  tickFormatter={formatRamAxisTick}
-                />
-                <Tooltip
-                  contentStyle={tooltipContentStyle}
-                  labelStyle={{ color: '#a1a1aa', marginBottom: 2 }}
-                  formatter={(value) => [`${Number(value ?? 0).toFixed(1)} MiB`, 'RAM']}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="ram"
-                  stroke="#06b6d4"
-                  strokeWidth={2}
-                  dot={false}
-                  activeDot={{ r: 3, fill: '#06b6d4' }}
-                  fill={`url(#ramGrad-${server.id})`}
-                  isAnimationActive={false}
-                />
-              </AreaChart>
-            </div>
-          </div>
-
-          <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg p-3.5 sm:p-4 flex flex-col gap-2 min-w-0 md:col-span-2 lg:col-span-1">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
-                Network
-              </h3>
-              <div className="flex items-center gap-3 text-[11px] font-mono tabular-nums">
-                <span
-                  className="inline-flex items-center gap-1 text-amber-500 dark:text-amber-400"
-                  title="Inbound (Download)"
-                >
-                  <CloudDownload className="w-3.5 h-3.5 shrink-0" />
-                  <span>{formatNetworkRateLabel(safeFinite(metrics.networkRxBytesPerSec))}</span>
-                </span>
-                <span
-                  className="inline-flex items-center gap-1 text-cyan-600 dark:text-cyan-400"
-                  title="Outbound (Upload)"
-                >
-                  <CloudUpload className="w-3.5 h-3.5 shrink-0" />
-                  <span>{formatNetworkRateLabel(safeFinite(metrics.networkTxBytesPerSec))}</span>
-                </span>
-              </div>
-            </div>
-            <div
-              ref={netChartWrapRef}
-              className="h-[176px] w-full min-w-0 overflow-hidden select-none"
-            >
-              <AreaChart
-                width={netChartWidth}
-                height={176}
-                data={chartData}
-                accessibilityLayer={false}
-                margin={CHART_MARGIN_NET}
-              >
-                <defs>
-                  <linearGradient
-                    id={`netRxGrad-${server.id}`}
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
-                  >
-                    <stop offset="0%" stopColor="#eab308" stopOpacity={0.35} />
-                    <stop offset="100%" stopColor="#eab308" stopOpacity={0.03} />
-                  </linearGradient>
-                  <linearGradient
-                    id={`netTxGrad-${server.id}`}
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
-                  >
-                    <stop offset="0%" stopColor="#06b6d4" stopOpacity={0.34} />
-                    <stop offset="100%" stopColor="#06b6d4" stopOpacity={0.03} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid
-                  stroke="currentColor"
-                  className="text-zinc-200 dark:text-zinc-800"
-                  strokeDasharray="3 3"
-                  vertical={false}
-                />
-                <XAxis dataKey="time" hide />
-                <YAxis
-                  domain={[0, netChartMax]}
-                  ticks={netChartTicks}
-                  axisLine={false}
-                  tickLine={false}
-                  width={58}
-                  tick={CHART_AXIS_TICK}
-                  tickFormatter={formatNetAxisTick}
-                />
-                <Tooltip
-                  contentStyle={tooltipContentStyle}
-                  labelStyle={{ color: '#a1a1aa', marginBottom: 2 }}
-                  formatter={(value, name) => [
-                    formatNetworkRateLabel(Number(value ?? 0)),
-                    name === 'rx' ? 'Inbound' : 'Outbound',
-                  ]}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="rx"
-                  stroke="#eab308"
-                  strokeWidth={2}
-                  dot={false}
-                  activeDot={{ r: 3, fill: '#eab308' }}
-                  fill={`url(#netRxGrad-${server.id})`}
-                  isAnimationActive={false}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="tx"
-                  stroke="#06b6d4"
-                  strokeWidth={2}
-                  dot={false}
-                  activeDot={{ r: 3, fill: '#06b6d4' }}
-                  fill={`url(#netTxGrad-${server.id})`}
-                  isAnimationActive={false}
-                />
-              </AreaChart>
-            </div>
+          <div className="text-[16px] font-mono font-bold text-[var(--text)] tabular-nums mt-0.5 truncate">
+            {formatDuration(displayedUptimeSeconds)}
           </div>
         </div>
 
-        {/* Runtime Details & Package Manager */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 pt-1">
-          <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg p-4 space-y-3 min-w-0">
-            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-zinc-200 dark:border-zinc-800">
-              <div className="flex items-center gap-2">
-                <Server className="w-3.5 h-3.5 text-zinc-400" />
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
-                  Detail Instance
-                </h3>
-              </div>
-              <span className="text-[11px] font-mono text-zinc-500">
-                {server.runtime === 'nodejs' ? 'Node.js' : 'Python'}
+        <div className="zh-card px-4 py-3 min-w-0">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)] truncate">
+            CPU Load
+          </div>
+          <div className="text-[16px] font-mono font-bold text-[var(--text)] tabular-nums mt-0.5 truncate">
+            {safeFinite(metrics.cpuPercent).toFixed(2)}%{' '}
+            <span className="text-xs font-normal text-[var(--dim)]">
+              / {server.cpuLimitPercent}%
+            </span>
+          </div>
+        </div>
+
+        <div className="zh-card px-4 py-3 min-w-0">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)] truncate">
+            Memory
+          </div>
+          <div className="text-[16px] font-mono font-bold text-[var(--text)] tabular-nums mt-0.5 truncate">
+            {formatMemoryValue(safeFinite(metrics.memoryMb))}{' '}
+            <span className="text-xs font-normal text-[var(--dim)]">
+              / {formatMemoryLimit(server.memoryLimitMb)}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* 3 Telemetry Charts */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <div className="zh-card p-4 flex flex-col gap-2 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="zh-sect">CPU Load</h3>
+            <span className="zh-tag card2 font-mono tabular-nums">Peak {cpuPeak.toFixed(2)}%</span>
+          </div>
+          <div
+            ref={cpuChartWrapRef}
+            className="h-[176px] w-full min-w-0 overflow-hidden select-none"
+          >
+            <AreaChart
+              width={cpuChartWidth}
+              height={176}
+              data={chartData}
+              accessibilityLayer={false}
+              margin={CHART_MARGIN_DEFAULT}
+            >
+              <defs>
+                <linearGradient id={`cpuGrad-${server.id}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#1fa65a" stopOpacity={0.38} />
+                  <stop offset="100%" stopColor="#1fa65a" stopOpacity={0.04} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid
+                stroke="currentColor"
+                className="text-[rgb(var(--wpc)/0.14)]"
+                strokeDasharray="3 3"
+                vertical={false}
+              />
+              <XAxis dataKey="time" hide />
+              <YAxis
+                domain={[0, cpuChartMax]}
+                ticks={cpuChartTicks}
+                axisLine={false}
+                tickLine={false}
+                width={56}
+                tick={CHART_AXIS_TICK}
+                tickFormatter={formatCpuAxisTick}
+              />
+              <Tooltip
+                contentStyle={tooltipContentStyle}
+                labelStyle={{ color: 'var(--dim)', marginBottom: 2 }}
+                formatter={(value) => [`${Number(value ?? 0).toFixed(2)}%`, 'CPU']}
+              />
+              <Area
+                type="monotone"
+                dataKey="cpu"
+                stroke="#1fa65a"
+                strokeWidth={2.5}
+                dot={false}
+                activeDot={{ r: 3.5, fill: '#1fa65a' }}
+                fill={`url(#cpuGrad-${server.id})`}
+                isAnimationActive={false}
+              />
+            </AreaChart>
+          </div>
+        </div>
+
+        <div className="zh-card p-4 flex flex-col gap-2 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="zh-sect">Memory</h3>
+            <span className="zh-tag sky font-mono tabular-nums">Peak {Math.round(ramPeak)} MiB</span>
+          </div>
+          <div
+            ref={ramChartWrapRef}
+            className="h-[176px] w-full min-w-0 overflow-hidden select-none"
+          >
+            <AreaChart
+              width={ramChartWidth}
+              height={176}
+              data={chartData}
+              accessibilityLayer={false}
+              margin={CHART_MARGIN_DEFAULT}
+            >
+              <defs>
+                <linearGradient id={`ramGrad-${server.id}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#2f8bff" stopOpacity={0.38} />
+                  <stop offset="100%" stopColor="#2f8bff" stopOpacity={0.04} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid
+                stroke="currentColor"
+                className="text-[rgb(var(--wpc)/0.14)]"
+                strokeDasharray="3 3"
+                vertical={false}
+              />
+              <XAxis dataKey="time" hide />
+              <YAxis
+                domain={[0, ramChartMax]}
+                ticks={ramChartTicks}
+                axisLine={false}
+                tickLine={false}
+                width={58}
+                tick={CHART_AXIS_TICK}
+                tickFormatter={formatRamAxisTick}
+              />
+              <Tooltip
+                contentStyle={tooltipContentStyle}
+                labelStyle={{ color: 'var(--dim)', marginBottom: 2 }}
+                formatter={(value) => [`${Number(value ?? 0).toFixed(1)} MiB`, 'RAM']}
+              />
+              <Area
+                type="monotone"
+                dataKey="ram"
+                stroke="#2f8bff"
+                strokeWidth={2.5}
+                dot={false}
+                activeDot={{ r: 3.5, fill: '#2f8bff' }}
+                fill={`url(#ramGrad-${server.id})`}
+                isAnimationActive={false}
+              />
+            </AreaChart>
+          </div>
+        </div>
+
+        <div className="zh-card p-4 flex flex-col gap-2 min-w-0 md:col-span-2 lg:col-span-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="zh-sect">Network</h3>
+            <div className="flex items-center gap-3 text-[11px] font-mono font-bold tabular-nums">
+              <span className="inline-flex items-center gap-1 text-[var(--yellow)]" title="Inbound (Download)">
+                <CloudDownload className="w-3.5 h-3.5 shrink-0" />
+                <span>{formatNetworkRateLabel(safeFinite(metrics.networkRxBytesPerSec))}</span>
+              </span>
+              <span className="inline-flex items-center gap-1 text-[var(--blue)]" title="Outbound (Upload)">
+                <CloudUpload className="w-3.5 h-3.5 shrink-0" />
+                <span>{formatNetworkRateLabel(safeFinite(metrics.networkTxBytesPerSec))}</span>
               </span>
             </div>
+          </div>
+          <div
+            ref={netChartWrapRef}
+            className="h-[176px] w-full min-w-0 overflow-hidden select-none"
+          >
+            <AreaChart
+              width={netChartWidth}
+              height={176}
+              data={chartData}
+              accessibilityLayer={false}
+              margin={CHART_MARGIN_NET}
+            >
+              <defs>
+                <linearGradient id={`netRxGrad-${server.id}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#f2c94c" stopOpacity={0.38} />
+                  <stop offset="100%" stopColor="#f2c94c" stopOpacity={0.04} />
+                </linearGradient>
+                <linearGradient id={`netTxGrad-${server.id}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#2f8bff" stopOpacity={0.38} />
+                  <stop offset="100%" stopColor="#2f8bff" stopOpacity={0.04} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid
+                stroke="currentColor"
+                className="text-[rgb(var(--wpc)/0.14)]"
+                strokeDasharray="3 3"
+                vertical={false}
+              />
+              <XAxis dataKey="time" hide />
+              <YAxis
+                domain={[0, netChartMax]}
+                ticks={netChartTicks}
+                axisLine={false}
+                tickLine={false}
+                width={58}
+                tick={CHART_AXIS_TICK}
+                tickFormatter={formatNetAxisTick}
+              />
+              <Tooltip
+                contentStyle={tooltipContentStyle}
+                labelStyle={{ color: 'var(--dim)', marginBottom: 2 }}
+                formatter={(value, name) => [
+                  formatNetworkRateLabel(Number(value ?? 0)),
+                  name === 'rx' ? 'Inbound' : 'Outbound',
+                ]}
+              />
+              <Area
+                type="monotone"
+                dataKey="rx"
+                stroke="#f2c94c"
+                strokeWidth={2.5}
+                dot={false}
+                activeDot={{ r: 3.5, fill: '#f2c94c' }}
+                fill={`url(#netRxGrad-${server.id})`}
+                isAnimationActive={false}
+              />
+              <Area
+                type="monotone"
+                dataKey="tx"
+                stroke="#2f8bff"
+                strokeWidth={2.5}
+                dot={false}
+                activeDot={{ r: 3.5, fill: '#2f8bff' }}
+                fill={`url(#netTxGrad-${server.id})`}
+                isAnimationActive={false}
+              />
+            </AreaChart>
+          </div>
+        </div>
+      </div>
 
-            <dl className="space-y-2 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-zinc-500 shrink-0">Alamat Bind</dt>
-                <dd className="font-mono text-zinc-900 dark:text-zinc-100 flex items-center gap-1 tabular-nums">
-                  <span>0.0.0.0:{server.port}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const addr = `127.0.0.1:${server.port}`;
-                      if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                        void navigator.clipboard.writeText(addr);
-                        setCopiedAddr(true);
-                        void showSuccessToast('Alamat disalin', addr);
-                        setTimeout(() => setCopiedAddr(false), 1600);
-                      }
-                    }}
-                    aria-label="Salin alamat internal"
-                    className="p-1 rounded hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-500 cursor-pointer"
-                  >
-                    {copiedAddr ? (
-                      <Check className="w-3 h-3 text-emerald-500" />
-                    ) : (
-                      <Copy className="w-3 h-3" />
-                    )}
-                  </button>
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-zinc-500 shrink-0">PID / Exit Code</dt>
-                <dd className="font-mono text-zinc-900 dark:text-zinc-100 tabular-nums">
-                  {metrics.pid ? `PID ${metrics.pid}` : 'Offline'}
-                  {metrics.exitCode !== null ? ` · exit(${metrics.exitCode})` : ''}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-zinc-500 shrink-0">File Workspace</dt>
-                <dd className="font-mono text-zinc-900 dark:text-zinc-100 tabular-nums">
-                  {pkgData
-                    ? `${pkgData.workspaceStats.fileCount} file · ${(
-                        pkgData.workspaceStats.totalBytes /
-                        (1024 * 1024)
-                      ).toFixed(2)} MB`
-                    : '—'}
-                </dd>
-              </div>
-              {pkgData && (
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <dt className="text-zinc-500">Kuota Disk</dt>
-                    <dd className="font-mono text-zinc-600 dark:text-zinc-400 tabular-nums">
-                      {(pkgData.workspaceStats.totalBytes / (1024 * 1024)).toFixed(2)} / 2048 MB
-                    </dd>
-                  </div>
-                  <div className="w-full h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-300 ${
-                        pkgData.workspaceStats.totalBytes / (2048 * 1024 * 1024) > 0.85
-                          ? 'bg-red-500'
-                          : pkgData.workspaceStats.totalBytes / (2048 * 1024 * 1024) > 0.65
-                          ? 'bg-amber-500'
-                          : 'bg-cyan-500'
-                      }`}
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          Math.max(
-                            pkgData.workspaceStats.totalBytes > 0 ? 1 : 0,
-                            (pkgData.workspaceStats.totalBytes / (2048 * 1024 * 1024)) * 100
-                          )
-                        )}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              )}
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-zinc-500 shrink-0">Auto-Restart</dt>
-                <dd className="font-mono text-zinc-900 dark:text-zinc-100">
-                  {server.autoRestart ? 'Aktif' : 'Nonaktif'}
-                </dd>
-              </div>
-              <div className="pt-1.5 border-t border-zinc-200/70 dark:border-zinc-800/70 space-y-1">
-                <dt className="text-[11px] text-zinc-500">Perintah Startup</dt>
-                <dd className="px-2 py-1.5 rounded bg-white dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 font-mono text-[11px] text-zinc-700 dark:text-zinc-300 break-all">
-                  {server.startupCommand}
-                </dd>
-              </div>
-            </dl>
+      {/* Instance Details & Startup Command */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="zh-card p-4 sm:p-5 space-y-3 min-w-0">
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b-[2px] border-[rgb(var(--wpc)/0.14)]">
+            <div className="flex items-center gap-2.5">
+              <span className="zh-qi !w-9 !h-9 bg-[var(--sky)] text-[#0b2438]">
+                <ZhIconServer className="w-4 h-4" />
+              </span>
+              <h3 className="text-[14px] font-bold text-[var(--text)]">Detail Instance</h3>
+            </div>
+            <span className={server.runtime === 'nodejs' ? 'zh-tag acc' : 'zh-tag sky'}>
+              {server.runtime === 'nodejs' ? 'Node.js' : 'Python'}
+            </span>
           </div>
 
-          <div className="lg:col-span-2 bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg p-4 space-y-3.5 min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-zinc-200 dark:border-zinc-800">
-              <div className="flex items-center gap-2 min-w-0">
-                <Package className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400 shrink-0" />
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 truncate">
-                  Manajer Paket ({server.runtime === 'nodejs' ? 'npm / package.json' : 'pip / requirements.txt'})
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => void loadPackages(false)}
-                disabled={pkgLoading || pkgBusy !== null}
-                className="h-7 px-2.5 rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-[11px] text-zinc-600 dark:text-zinc-300 inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
-              >
-                <RefreshCw className={`w-3 h-3 ${pkgLoading ? 'animate-spin' : ''}`} />
-                <span>Refresh</span>
-              </button>
-            </div>
-
-            {canWritePackages && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void handlePackageMutation('install', pkgNameInput);
-                }}
-                className="flex flex-col sm:flex-row gap-2"
-              >
-                <input
-                  type="text"
-                  value={pkgNameInput}
-                  onChange={(e) => setPkgNameInput(e.target.value)}
-                  disabled={pkgBusy !== null}
-                  placeholder={
-                    server.runtime === 'nodejs'
-                      ? 'Pasang paket npm (mis. express, axios@^1.7.0)...'
-                      : 'Pasang paket pip (mis. fastapi, requests==2.32.0)...'
-                  }
-                  className="flex-1 min-w-0 h-8 px-3 rounded-md bg-white dark:bg-[#09090B] border border-zinc-300 dark:border-zinc-700 text-xs font-mono text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-cyan-600"
-                />
+          <div>
+            <div className="zh-kv">
+              <span className="text-[var(--dim)]">Alamat Bind</span>
+              <span className="font-mono font-bold text-[var(--text)] flex items-center gap-1.5 tabular-nums">
+                <span>0.0.0.0:{server.port}</span>
                 <button
-                  type="submit"
-                  disabled={!pkgNameInput.trim() || pkgBusy !== null}
-                  className="h-8 px-3.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 hover:opacity-90 disabled:opacity-40 text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                  type="button"
+                  onClick={() => {
+                    const addr = `127.0.0.1:${server.port}`;
+                    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                      void navigator.clipboard.writeText(addr);
+                      setCopiedAddr(true);
+                      void showSuccessToast('Alamat disalin', addr);
+                      setTimeout(() => setCopiedAddr(false), 1600);
+                    }
+                  }}
+                  aria-label="Salin alamat internal"
+                  className="zh-ib !w-7 !h-7 !rounded-[9px]"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>
-                    {pkgBusy?.startsWith('install:') ? 'Memasang...' : 'Pasang Paket'}
-                  </span>
+                  {copiedAddr ? (
+                    <Check className="w-3.5 h-3.5 text-[var(--ok)]" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
                 </button>
-              </form>
-            )}
+              </span>
+            </div>
 
-            {pkgLoading ? (
-              <div className="space-y-2 py-2">
-                <ShimmerBlock className="h-8 w-full rounded" />
-                <ShimmerBlock className="h-8 w-full rounded" />
-              </div>
-            ) : !pkgData ? (
-              <div className="text-xs text-zinc-500 py-3">
-                Gagal memuat daftar paket workspace.
-              </div>
-            ) : server.runtime === 'nodejs' ? (
-              <div className="space-y-3">
-                {Object.keys(pkgData.dependencies).length === 0 &&
-                Object.keys(pkgData.devDependencies).length === 0 ? (
-                  <div className="text-xs text-zinc-500 py-2">
-                    {pkgData.hasManifest
-                      ? 'Belum ada dependensi yang tercantum di package.json.'
-                      : 'File package.json belum ditemukan — pasang paket untuk membuatnya otomatis.'}
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-0.5">
-                    {[
-                      ...Object.entries(pkgData.dependencies).map(([k, v]) => ({
-                        name: k,
-                        version: v,
-                        dev: false,
-                      })),
-                      ...Object.entries(pkgData.devDependencies).map(([k, v]) => ({
-                        name: k,
-                        version: v,
-                        dev: true,
-                      })),
-                    ].map((dep) => (
-                      <div
-                        key={`${dep.dev ? 'dev' : 'prod'}-${dep.name}`}
-                        className="px-2.5 py-1.5 rounded bg-white dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800/80 flex items-center justify-between gap-2 text-xs min-w-0"
-                      >
-                        <div className="min-w-0 flex items-center gap-1.5 font-mono">
-                          <span className="font-medium text-zinc-900 dark:text-zinc-100 truncate">
-                            {dep.name}
-                          </span>
-                          <span className="text-[11px] text-zinc-500 shrink-0">
-                            {dep.version}
-                            {dep.dev ? ' (dev)' : ''}
-                          </span>
-                        </div>
-                        {canWritePackages && (
-                          <button
-                            type="button"
-                            disabled={pkgBusy !== null}
-                            onClick={() => void handlePackageMutation('uninstall', dep.name)}
-                            title={`Hapus ${dep.name}`}
-                            aria-label={`Hapus paket ${dep.name}`}
-                            className="w-6 h-6 rounded text-zinc-400 hover:text-red-500 hover:bg-red-500/10 flex items-center justify-center cursor-pointer disabled:opacity-40 shrink-0"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
+            <div className="zh-kv">
+              <span className="text-[var(--dim)]">PID / Exit Code</span>
+              <span className="font-mono font-bold text-[var(--text)] tabular-nums">
+                {metrics.pid ? `PID ${metrics.pid}` : 'Offline'}
+                {metrics.exitCode !== null ? ` · exit(${metrics.exitCode})` : ''}
+              </span>
+            </div>
 
-                {Object.keys(pkgData.scripts).length > 0 && (
-                  <div className="pt-2 border-t border-zinc-200/80 dark:border-zinc-800/80 text-[11px] font-mono text-zinc-500 flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="font-sans text-zinc-500">Scripts:</span>
-                    {Object.entries(pkgData.scripts)
-                      .slice(0, 5)
-                      .map(([k, v]) => (
-                        <span key={k} className="truncate max-w-[200px]" title={v}>
-                          <strong className="text-zinc-700 dark:text-zinc-300">{k}</strong>: {v}
-                        </span>
-                      ))}
-                  </div>
-                )}
+            <div className="zh-kv">
+              <span className="text-[var(--dim)]">Batas Resource</span>
+              <span className="font-mono font-bold text-[var(--text)] tabular-nums">
+                {server.memoryLimitMb} MB RAM · {server.cpuLimitPercent}% CPU
+              </span>
+            </div>
+
+            <div className="zh-kv">
+              <span className="text-[var(--dim)]">Auto-Restart</span>
+              <span className={server.autoRestart ? 'zh-tag acc' : 'zh-tag card2'}>
+                {server.autoRestart ? 'Aktif' : 'Nonaktif'}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="zh-card p-4 sm:p-5 space-y-3 min-w-0 flex flex-col justify-between">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2 pb-2.5 border-b-[2px] border-[rgb(var(--wpc)/0.14)]">
+              <div className="flex items-center gap-2.5">
+                <span className="zh-qi !w-9 !h-9 bg-[var(--yellow)] text-[#241a00]">
+                  <ZhIconTerminal className="w-4 h-4" />
+                </span>
+                <h3 className="text-[14px] font-bold text-[var(--text)]">Eksekusi &amp; Startup</h3>
               </div>
-            ) : pkgData.requirements.length === 0 ? (
-              <div className="text-xs text-zinc-500 py-2">
-                {pkgData.hasManifest
-                  ? 'File requirements.txt masih kosong.'
-                  : 'File requirements.txt belum dibuat — pasang paket Python untuk menyinkronkan otomatis.'}
+              <span className="zh-tag card2 font-mono">PORT={server.port}</span>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)]">
+                Perintah Startup
               </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-0.5">
-                {pkgData.requirements.map((reqLine) => {
-                  const basePkg = reqLine.split(/[=<>!~\[]/)[0];
-                  return (
-                    <div
-                      key={reqLine}
-                      className="px-2.5 py-1.5 rounded bg-white dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800/80 flex items-center justify-between gap-2 text-xs min-w-0"
-                    >
-                      <span className="font-mono text-zinc-900 dark:text-zinc-100 truncate">
-                        {reqLine}
-                      </span>
-                      {canWritePackages && (
-                        <button
-                          type="button"
-                          disabled={pkgBusy !== null}
-                          onClick={() => void handlePackageMutation('uninstall', basePkg)}
-                          title={`Hapus ${basePkg}`}
-                          aria-label={`Hapus paket ${basePkg}`}
-                          className="w-6 h-6 rounded text-zinc-400 hover:text-red-500 hover:bg-red-500/10 flex items-center justify-center cursor-pointer disabled:opacity-40 shrink-0"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
+              <div className="px-3 py-2.5 rounded-[13px] bg-[var(--card2)] border-[2px] border-[var(--ink)] font-mono text-[12px] text-[var(--text)] break-all">
+                {server.startupCommand}
               </div>
-            )}
+            </div>
+          </div>
+
+          <div className="pt-2 border-t-[2px] border-dashed border-[rgb(var(--wpc)/0.14)] text-[11.5px] text-[var(--dim)]">
+            {server.runtime === 'nodejs'
+              ? 'Dependensi package.json otomatis disiapkan oleh daemon saat server dinyalakan jika belum terpasang.'
+              : 'Dependensi requirements.txt otomatis disiapkan ke lingkungan terisolasi oleh daemon saat server dinyalakan.'}
           </div>
         </div>
       </div>

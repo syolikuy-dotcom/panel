@@ -11,17 +11,14 @@ export const ALL_SERVER_PERMISSIONS: ServerPermission[] = [
   'power.control',
   'files.read',
   'files.write',
-  'databases.manage',
-  'backups.manage',
   'schedules.manage',
   'settings.manage',
-  'users.manage',
   'activity.read',
 ];
 
 export interface PermissionMeta {
   id: ServerPermission;
-  group: 'Console & Power' | 'File & Backup' | 'Otomasi & Akses';
+  group: 'Console & Power' | 'File Manager' | 'Otomasi & Pengaturan';
   label: string;
   description: string;
 }
@@ -37,7 +34,7 @@ export const SERVER_PERMISSION_META: PermissionMeta[] = [
     id: 'console.write',
     group: 'Console & Power',
     label: 'Kirim Perintah Console',
-    description: 'Mengirim perintah stdin, paket npm/pip, dan membersihkan riwayat log.',
+    description: 'Mengirim perintah stdin dan membersihkan riwayat log terminal.',
   },
   {
     id: 'power.control',
@@ -47,87 +44,33 @@ export const SERVER_PERMISSION_META: PermissionMeta[] = [
   },
   {
     id: 'files.read',
-    group: 'File & Backup',
+    group: 'File Manager',
     label: 'Baca & Unduh File',
     description: 'Melihat direktori file, membuka file di editor, dan mengunduh file.',
   },
   {
     id: 'files.write',
-    group: 'File & Backup',
+    group: 'File Manager',
     label: 'Ubah & Hapus File',
     description: 'Membuat, mengunggah, menyunting, menggandakan, mengarsipkan, atau menghapus file.',
   },
   {
-    id: 'databases.manage',
-    group: 'File & Backup',
-    label: 'Kelola Database Server',
-    description: 'Membuat database SQLite, rotasi kredensial, menjalankan query SQL, dan ekspor dump.',
-  },
-  {
-    id: 'backups.manage',
-    group: 'File & Backup',
-    label: 'Kelola Backup',
-    description: 'Membuat snapshot backup ZIP, mengunduh, mengunci, memulihkan, atau menghapus.',
-  },
-  {
     id: 'schedules.manage',
-    group: 'Otomasi & Akses',
+    group: 'Otomasi & Pengaturan',
     label: 'Kelola Jadwal Otomatis',
     description: 'Membuat, mengubah, menjeda, menjalankan manual, atau menghapus jadwal tugas.',
   },
   {
     id: 'settings.manage',
-    group: 'Otomasi & Akses',
+    group: 'Otomasi & Pengaturan',
     label: 'Ubah Pengaturan Server',
     description: 'Mengubah startup command, alokasi resource, .env, atau nama server.',
   },
   {
-    id: 'users.manage',
-    group: 'Otomasi & Akses',
-    label: 'Kelola Kolaborator',
-    description: 'Mengundang atau mencabut akses sub-user pada server ini.',
-  },
-  {
     id: 'activity.read',
-    group: 'Otomasi & Akses',
+    group: 'Otomasi & Pengaturan',
     label: 'Lihat Audit Aktivitas',
-    description: 'Memeriksa log jejak audit power, database, perubahan file, backup, dan konfigurasi.',
-  },
-];
-
-export const SUBUSER_ROLE_PRESETS: {
-  id: string;
-  label: string;
-  description: string;
-  permissions: ServerPermission[];
-}[] = [
-  {
-    id: 'operator',
-    label: 'Operator',
-    description: 'Kontrol power, baca console, kirim perintah, dan pantau aktivitas.',
-    permissions: ['console.read', 'console.write', 'power.control', 'activity.read'],
-  },
-  {
-    id: 'developer',
-    label: 'Developer',
-    description: 'Akses penuh console, file manager, database, backup, jadwal, dan log aktivitas.',
-    permissions: [
-      'console.read',
-      'console.write',
-      'power.control',
-      'files.read',
-      'files.write',
-      'databases.manage',
-      'backups.manage',
-      'schedules.manage',
-      'activity.read',
-    ],
-  },
-  {
-    id: 'manager',
-    label: 'Co-Admin Penuh',
-    description: 'Semua izin termasuk ubah konfigurasi server dan kelola kolaborator.',
-    permissions: [...ALL_SERVER_PERMISSIONS],
+    description: 'Memeriksa log jejak audit power, perubahan file, jadwal, dan konfigurasi.',
   },
 ];
 
@@ -144,18 +87,8 @@ export const API_KEY_SCOPES: { id: ApiKeyScope; label: string; description: stri
   },
   {
     id: 'files:write',
-    label: 'Manajemen File & Paket (PLTC)',
+    label: 'Manajemen File (PLTC)',
     description: 'Membaca, menulis, mengunggah, atau menghapus file server.',
-  },
-  {
-    id: 'databases:write',
-    label: 'Manajemen Database & SQL (PLTC)',
-    description: 'Membuat database, rotasi password, menjalankan query, dan ekspor data.',
-  },
-  {
-    id: 'backups:write',
-    label: 'Manajemen Backup (PLTC)',
-    description: 'Membuat, mengunduh, dan memulihkan arsip backup server.',
   },
   {
     id: 'schedules:write',

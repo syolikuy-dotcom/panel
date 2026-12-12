@@ -939,14 +939,14 @@ export default function ServerFilesTab({
 
   return (
     <div
-      className="space-y-4 max-w-5xl mx-auto pb-20 relative"
+      className="space-y-4 pb-20 relative"
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
       {!selectedFile && (
-        <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg p-2.5 sm:px-3.5 sm:py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="zh-card p-3 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <nav
             aria-label="Breadcrumb direktori"
             className="flex items-center flex-wrap gap-1 text-xs font-mono min-w-0 flex-1"
@@ -958,10 +958,10 @@ export default function ServerFilesTab({
                 setSelectedPaths([]);
                 void loadDirectory('');
               }}
-              className={`h-7 px-2 rounded inline-flex items-center font-semibold transition-colors shrink-0 ${
+              className={`h-8 px-2.5 rounded-[10px] inline-flex items-center font-bold border-[2px] transition-colors shrink-0 ${
                 currentDir
-                  ? 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 cursor-pointer'
-                  : 'text-zinc-900 dark:text-zinc-100 cursor-default'
+                  ? 'border-[var(--ink)] bg-[var(--card2)] text-[var(--text)] hover:bg-[rgb(var(--acc))] hover:text-[var(--me-t)] cursor-pointer'
+                  : 'border-[var(--ink)] bg-[rgb(var(--acc))] text-[var(--me-t)] cursor-default'
               }`}
               title="Direktori root"
             >
@@ -972,7 +972,7 @@ export default function ServerFilesTab({
               const isLast = idx === pathSegments.length - 1;
               return (
                 <React.Fragment key={targetPath}>
-                  {idx > 0 && <span className="text-zinc-400 select-none">/</span>}
+                  <span className="text-[var(--mute)] select-none font-bold">/</span>
                   <button
                     type="button"
                     disabled={isLast}
@@ -980,10 +980,10 @@ export default function ServerFilesTab({
                       setSelectedPaths([]);
                       void loadDirectory(targetPath);
                     }}
-                    className={`h-7 px-1.5 rounded inline-flex items-center truncate max-w-[160px] sm:max-w-[220px] transition-colors ${
+                    className={`h-8 px-2.5 rounded-[10px] inline-flex items-center truncate max-w-[160px] sm:max-w-[220px] font-bold border-[2px] transition-colors ${
                       isLast
-                        ? 'text-zinc-900 dark:text-zinc-100 font-semibold cursor-default'
-                        : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 cursor-pointer'
+                        ? 'border-[var(--ink)] bg-[rgb(var(--acc))] text-[var(--me-t)] cursor-default'
+                        : 'border-transparent text-[var(--dim)] hover:text-[var(--text)] hover:bg-[var(--card2)] cursor-pointer'
                     }`}
                   >
                     {segment}
@@ -1012,7 +1012,7 @@ export default function ServerFilesTab({
           />
 
           {canWrite ? (
-            <div className="grid grid-cols-2 sm:flex sm:items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -1020,7 +1020,7 @@ export default function ServerFilesTab({
                   setSelectedTemplateId('empty');
                   setNewEntryName('');
                 }}
-                className="h-8 px-2 sm:px-3 rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950/60 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap min-w-0 transition-colors"
+                className="zh-btn xs"
               >
                 <FilePlus2 className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">File Baru</span>
@@ -1031,7 +1031,7 @@ export default function ServerFilesTab({
                   setNewEntryType('directory');
                   setNewEntryName('');
                 }}
-                className="h-8 px-2 sm:px-3 rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950/60 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap min-w-0 transition-colors"
+                className="zh-btn sec xs"
               >
                 <FolderPlus className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">Folder Baru</span>
@@ -1040,7 +1040,7 @@ export default function ServerFilesTab({
                 type="button"
                 disabled={uploading}
                 onClick={() => uploadInputRef.current?.click()}
-                className="h-8 px-2 sm:px-3 rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950/60 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50 text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap min-w-0 transition-colors"
+                className="zh-btn sec xs"
               >
                 <Upload className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">{uploading ? 'Upload...' : 'Upload'}</span>
@@ -1050,34 +1050,34 @@ export default function ServerFilesTab({
                 disabled={uploading}
                 onClick={() => folderUploadInputRef.current?.click()}
                 title="Unggah satu folder beserta seluruh subfoldernya"
-                className="h-8 px-2 sm:px-3 rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950/60 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50 text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap min-w-0 transition-colors"
+                className="zh-btn yellow xs"
               >
                 <FolderUp className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">Upload Folder</span>
+                <span className="truncate">Folder</span>
               </button>
             </div>
           ) : (
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono text-zinc-500 shrink-0">
-              <Lock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-              <span>Mode Baca-Saja (files.read)</span>
-            </div>
+            <span className="zh-tag card2 shrink-0">
+              <Lock className="w-3 h-3" />
+              <span>Baca-Saja (files.read)</span>
+            </span>
           )}
         </div>
       )}
 
       {!selectedFile && uploadProgress && (
-        <div className="bg-cyan-500/5 border border-cyan-500/30 rounded-lg px-3.5 py-2.5 space-y-1.5">
+        <div className="zh-card-sm p-3.5 space-y-2 bg-[var(--card2)]">
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-mono text-cyan-700 dark:text-cyan-300 truncate">
+            <span className="font-mono font-bold text-[var(--text)] truncate">
               Mengunggah ({uploadProgress.current}/{uploadProgress.total}): {uploadProgress.fileName}
             </span>
-            <span className="font-mono tabular-nums text-cyan-600 dark:text-cyan-400 shrink-0">
+            <span className="zh-tag acc font-mono tabular-nums shrink-0">
               {uploadProgress.percent}%
             </span>
           </div>
-          <div className="w-full h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+          <div className="w-full h-2.5 rounded-full bg-[var(--card)] border-[2px] border-[var(--ink)] overflow-hidden">
             <div
-              className="h-full bg-cyan-500 rounded-full transition-all duration-150"
+              className="h-full bg-[rgb(var(--acc))] transition-all duration-150"
               style={{ width: `${uploadProgress.percent}%` }}
             />
           </div>
@@ -1087,24 +1087,24 @@ export default function ServerFilesTab({
       <AnimatePresence>
         {newEntryType && (
           <motion.form
-            initial={{ opacity: 0, y: -4 }}
+            initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
+            exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.14 }}
             onSubmit={handleCreateEntry}
             onClick={(e) => e.stopPropagation()}
-            className="p-3.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 space-y-2.5"
+            className="zh-card p-4 space-y-3"
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <label
                 htmlFor="new-entry-name-input"
-                className="text-xs font-medium text-zinc-700 dark:text-zinc-300"
+                className="text-[13px] font-bold text-[var(--text)]"
               >
                 {newEntryType === 'file' ? 'Buat file baru' : 'Buat folder baru'}
               </label>
               {newEntryType === 'file' && (
-                <div className="flex items-center gap-1.5 overflow-x-auto">
-                  <span className="text-[11px] text-zinc-500 shrink-0">Template:</span>
+                <div className="flex items-center gap-2 overflow-x-auto">
+                  <span className="text-[11px] font-bold text-[var(--dim)] shrink-0">Template:</span>
                   <select
                     aria-label="Template file"
                     value={selectedTemplateId}
@@ -1116,7 +1116,7 @@ export default function ServerFilesTab({
                         setNewEntryName(tpl.defaultName);
                       }
                     }}
-                    className="h-7 px-2 rounded bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-[11px] font-mono focus:outline-none focus:border-zinc-500"
+                    className="zh-inp !w-auto !min-h-[34px] !py-1 text-xs font-mono"
                   >
                     {FILE_TEMPLATES.map((tpl) => (
                       <option key={tpl.id} value={tpl.id}>
@@ -1137,18 +1137,15 @@ export default function ServerFilesTab({
                 value={newEntryName}
                 onChange={(e) => setNewEntryName(e.target.value)}
                 placeholder={newEntryType === 'file' ? 'app.js' : 'src'}
-                className="flex-1 min-w-[180px] h-8 px-2.5 rounded bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-xs font-mono focus:outline-none focus:border-zinc-500"
+                className="zh-inp flex-1 min-w-[180px] !min-h-[40px] font-mono text-xs"
               />
-              <button
-                type="submit"
-                className="h-8 px-3 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium cursor-pointer"
-              >
+              <button type="submit" className="zh-btn sm">
                 Buat
               </button>
               <button
                 type="button"
                 onClick={() => setNewEntryType(null)}
-                className="h-8 px-2.5 rounded border border-zinc-300 dark:border-zinc-700 text-xs cursor-pointer"
+                className="zh-btn sec sm"
               >
                 Batal
               </button>
@@ -1161,9 +1158,9 @@ export default function ServerFilesTab({
         <form
           onSubmit={handleRenameEntry}
           onClick={(e) => e.stopPropagation()}
-          className="p-4 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 space-y-3"
+          className="zh-card p-4 space-y-3"
         >
-          <div className="text-xs font-semibold">
+          <div className="text-[13px] font-bold text-[var(--text)]">
             Ganti Nama &quot;{renameModalPath}&quot;
           </div>
           <input
@@ -1174,19 +1171,16 @@ export default function ServerFilesTab({
             value={renameValue}
             onChange={(e) => setRenameValue(e.target.value)}
             placeholder="nama-baru.ext"
-            className="w-full h-8 px-2.5 rounded bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-xs font-mono focus:outline-none focus:border-zinc-500"
+            className="zh-inp !min-h-[40px] font-mono text-xs"
           />
           <div className="flex items-center gap-2">
-            <button
-              type="submit"
-              className="h-8 px-3 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium cursor-pointer"
-            >
+            <button type="submit" className="zh-btn sm">
               Simpan Nama
             </button>
             <button
               type="button"
               onClick={() => setRenameModalPath(null)}
-              className="h-8 px-2.5 rounded border border-zinc-300 dark:border-zinc-700 text-xs cursor-pointer"
+              className="zh-btn sec sm"
             >
               Batal
             </button>
@@ -1198,9 +1192,9 @@ export default function ServerFilesTab({
         <form
           onSubmit={handleMoveEntries}
           onClick={(e) => e.stopPropagation()}
-          className="p-4 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 space-y-3"
+          className="zh-card p-4 space-y-3"
         >
-          <div className="text-xs font-semibold">
+          <div className="text-[13px] font-bold text-[var(--text)]">
             {moveModalPaths.length === 1
               ? `Pindahkan "${moveModalPaths[0]}"`
               : `Pindahkan ${moveModalPaths.length} item ke direktori tujuan`}
@@ -1217,20 +1211,16 @@ export default function ServerFilesTab({
                 ? 'path/baru/nama-file-atau-folder'
                 : 'folder-tujuan (kosongkan untuk root /)'
             }
-            className="w-full h-8 px-2.5 rounded bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-xs font-mono focus:outline-none focus:border-zinc-500"
+            className="zh-inp !min-h-[40px] font-mono text-xs"
           />
           <div className="flex items-center gap-2">
-            <button
-              type="submit"
-              disabled={bulkBusy}
-              className="h-8 px-3 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium cursor-pointer disabled:opacity-50"
-            >
+            <button type="submit" disabled={bulkBusy} className="zh-btn sm">
               Pindahkan
             </button>
             <button
               type="button"
               onClick={() => setMoveModalPaths(null)}
-              className="h-8 px-2.5 rounded border border-zinc-300 dark:border-zinc-700 text-xs cursor-pointer"
+              className="zh-btn sec sm"
             >
               Batal
             </button>
@@ -1239,9 +1229,9 @@ export default function ServerFilesTab({
       )}
 
       {selectedFile ? (
-        <div className="border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden bg-[#09090B] flex flex-col shadow-xl">
-          <div className="px-3 sm:px-4 py-2.5 bg-[#141820] border-b border-zinc-800 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-            <div className="flex items-center gap-2 sm:gap-3 text-xs font-mono text-zinc-300 min-w-0 flex-1">
+        <div className="bg-[#0b1024] border-[2.5px] border-[var(--ink)] rounded-[22px] shadow-[var(--sh-l)] overflow-hidden flex flex-col">
+          <div className="px-3.5 sm:px-4 py-2.5 bg-[#151c3b] border-b-[2.5px] border-[var(--ink)] flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 text-xs font-mono text-slate-200 min-w-0 flex-1">
               <button
                 type="button"
                 onClick={async () => {
@@ -1257,21 +1247,20 @@ export default function ServerFilesTab({
                   }
                   setSelectedFile(null);
                 }}
-                className="text-zinc-400 hover:text-zinc-100 inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+                className="h-7 px-2.5 rounded-[10px] bg-[#242c58] hover:bg-[#2d3769] border-[2px] border-[#070a1a] text-slate-100 font-bold inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
                 title="Kembali ke Daftar File"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Kembali</span>
               </button>
-              <span className="text-zinc-600 shrink-0">/</span>
-              <span className="font-semibold text-zinc-200 truncate">
+              <span className="font-bold text-white truncate">
                 {selectedFile}
                 {hasUnsavedChanges ? ' *' : ''}
               </span>
             </div>
 
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              <span className="hidden md:inline-flex items-center text-[10px] font-mono text-zinc-400 tabular-nums mr-1">
+              <span className="hidden md:inline-flex items-center text-[10.5px] font-mono text-slate-400 tabular-nums mr-1">
                 {resolveCodeLanguage(selectedFile).name} · {editorStats.lines} baris · {editorStats.chars} kar
               </span>
 
@@ -1280,7 +1269,7 @@ export default function ServerFilesTab({
                 onClick={() => editorActionRef.current?.openSearch()}
                 title="Cari di dalam file (Ctrl+F)"
                 aria-label="Cari di editor"
-                className="h-7 px-2 rounded bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 text-[11px] inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                className="h-7 px-2.5 rounded-[9px] border-[2px] border-[#070a1a] bg-[#242c58] hover:bg-[#2d3769] text-slate-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
               >
                 <Search className="w-3 h-3" />
                 <span className="hidden sm:inline">Cari</span>
@@ -1291,10 +1280,10 @@ export default function ServerFilesTab({
                 onClick={() => setWordWrap((w) => !w)}
                 aria-pressed={wordWrap}
                 title="Toggle Word Wrap"
-                className={`h-7 px-2 rounded text-[11px] inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+                className={`h-7 px-2.5 rounded-[9px] border-[2px] border-[#070a1a] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${
                   wordWrap
-                    ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
-                    : 'bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300'
+                    ? 'bg-[rgb(var(--acc))] text-[var(--me-t)]'
+                    : 'bg-[#242c58] hover:bg-[#2d3769] text-slate-200'
                 }`}
               >
                 <WrapText className="w-3 h-3" />
@@ -1305,7 +1294,7 @@ export default function ServerFilesTab({
                 type="button"
                 onClick={handleCopyEditorContent}
                 title="Salin seluruh isi file"
-                className="h-7 px-2 rounded bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 text-[11px] inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                className="h-7 px-2.5 rounded-[9px] border-[2px] border-[#070a1a] bg-[#242c58] hover:bg-[#2d3769] text-slate-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
               >
                 <Copy className="w-3 h-3" />
               </button>
@@ -1314,7 +1303,7 @@ export default function ServerFilesTab({
                 type="button"
                 onClick={() => void handleDownloadFile(selectedFile)}
                 title="Unduh file ini"
-                className="h-7 px-2 rounded bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 text-[11px] inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                className="h-7 px-2.5 rounded-[9px] border-[2px] border-[#070a1a] bg-[#242c58] hover:bg-[#2d3769] text-slate-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
               >
                 <Download className="w-3 h-3" />
               </button>
@@ -1324,13 +1313,13 @@ export default function ServerFilesTab({
                   type="button"
                   disabled={saving || loadingFile || !hasUnsavedChanges}
                   onClick={saveCurrentFile}
-                  className="h-7 px-3 rounded bg-emerald-600 text-white hover:bg-emerald-700 disabled:bg-zinc-800 disabled:text-zinc-400 disabled:opacity-60 text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                  className="h-7 px-3 rounded-[9px] border-[2px] border-[#070a1a] bg-[rgb(var(--acc))] text-[var(--me-t)] disabled:opacity-45 text-xs font-bold inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
                 >
                   <Save className="w-3 h-3" />
                   <span>{saving ? 'Menyimpan...' : 'Simpan'}</span>
                 </button>
               ) : (
-                <span className="h-7 px-2.5 rounded bg-zinc-800/80 text-zinc-400 text-[11px] font-mono inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
+                <span className="zh-tag card2">
                   <Lock className="w-3 h-3" />
                   <span>Baca-Saja</span>
                 </span>
@@ -1358,24 +1347,24 @@ export default function ServerFilesTab({
           )}
         </div>
       ) : (
-        <div className="relative border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden bg-white dark:bg-[#0c0c0e] flex flex-col shadow-sm">
+        <div className="zh-card relative overflow-hidden flex flex-col">
           {isDraggingOver && (
-            <div className="absolute inset-0 z-40 bg-cyan-500/10 backdrop-blur-[1px] border-2 border-dashed border-cyan-500 rounded-lg flex flex-col items-center justify-center gap-2 pointer-events-none">
-              <Upload className="w-7 h-7 text-cyan-500" />
-              <div className="text-xs font-semibold text-cyan-600 dark:text-cyan-300">
+            <div className="absolute inset-0 z-40 bg-[rgb(var(--acc)/0.16)] backdrop-blur-[2px] border-[3px] border-dashed border-[rgb(var(--acc))] rounded-[16px] flex flex-col items-center justify-center gap-2 pointer-events-none">
+              <div className="zh-qi !w-12 !h-12 bg-[rgb(var(--acc))] text-[var(--me-t)]">
+                <Upload className="w-6 h-6" />
+              </div>
+              <div className="text-[14px] font-bold text-[var(--text)]">
                 Lepaskan file untuk mengunggah ke /{currentDir}
               </div>
-              <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                Maksimum 25 MB per file
-              </div>
+              <div className="text-xs font-mono text-[var(--dim)]">Maksimum 25 MB per file</div>
             </div>
           )}
 
           {/* Directory Filter & Sort Toolbar */}
-          <div className="px-3 sm:px-4 py-2 bg-zinc-50/70 dark:bg-zinc-900/40 border-b border-zinc-200 dark:border-zinc-800 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+          <div className="px-3.5 sm:px-4 py-3 bg-[var(--card2)] border-b-[2.5px] border-[var(--ink)] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-              <div className="relative flex-1 sm:max-w-xs min-w-[160px]">
-                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <div className="zh-search !h-9 flex-1 sm:max-w-xs min-w-[160px]">
+                <Search className="w-3.5 h-3.5 text-[var(--dim)] shrink-0" />
                 <input
                   type="text"
                   aria-label="Filter file di direktori"
@@ -1383,35 +1372,31 @@ export default function ServerFilesTab({
                   onChange={(e) => setSearchFilter(e.target.value)}
                   placeholder={
                     searchScope === 'recursive'
-                      ? 'Cari file di semua subfolder...'
+                      ? 'Cari di semua subfolder...'
                       : 'Cari file di folder ini...'
                   }
-                  className="w-full h-7 pl-8 pr-7 rounded bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-500"
+                  className="!text-xs"
                 />
                 {searchFilter && (
                   <button
                     type="button"
                     onClick={() => setSearchFilter('')}
                     aria-label="Reset pencarian file"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 cursor-pointer"
+                    className="text-[var(--dim)] hover:text-[var(--text)] cursor-pointer"
                   >
-                    <X className="w-3 h-3" />
+                    <X className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
 
-              <div className="inline-flex items-center rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-0.5 text-[11px] shrink-0">
+              <div className="zh-seg !p-0.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
                     setSearchScope('current');
                     setSearchingRecursive(false);
                   }}
-                  className={`h-6 px-2 rounded cursor-pointer transition-colors ${
-                    searchScope === 'current'
-                      ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 font-medium'
-                      : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
-                  }`}
+                  className={searchScope === 'current' ? 'on !min-h-[28px] !text-[11px]' : '!min-h-[28px] !text-[11px]'}
                 >
                   Folder ini
                 </button>
@@ -1423,19 +1408,15 @@ export default function ServerFilesTab({
                       setSearchingRecursive(true);
                     }
                   }}
-                  className={`h-6 px-2 rounded cursor-pointer transition-colors ${
-                    searchScope === 'recursive'
-                      ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 font-medium'
-                      : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
-                  }`}
+                  className={searchScope === 'recursive' ? 'on !min-h-[28px] !text-[11px]' : '!min-h-[28px] !text-[11px]'}
                 >
                   Semua subfolder
                 </button>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 shrink-0 overflow-x-auto">
-              <span className="hidden sm:inline text-zinc-400 mr-0.5">Urutkan:</span>
+            <div className="flex items-center gap-1.5 text-[11px] shrink-0 overflow-x-auto">
+              <span className="hidden sm:inline font-bold text-[var(--dim)] mr-0.5">Urut:</span>
               {(
                 [
                   { id: 'name', label: 'Nama' },
@@ -1447,10 +1428,8 @@ export default function ServerFilesTab({
                   key={col.id}
                   type="button"
                   onClick={() => toggleSort(col.id)}
-                  className={`h-6 px-2 rounded inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
-                    sortKey === col.id
-                      ? 'bg-zinc-200/80 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 font-medium'
-                      : 'hover:bg-zinc-200/50 dark:hover:bg-zinc-800/60 text-zinc-500'
+                  className={`zh-chip !h-7 !px-2.5 !text-[11px] ${
+                    sortKey === col.id ? 'on' : ''
                   }`}
                 >
                   <span>{col.label}</span>
@@ -1463,37 +1442,37 @@ export default function ServerFilesTab({
           {loadingList || (searchScope === 'recursive' && searchFilter.trim().length > 0 && searchingRecursive) ? (
             <FileManagerSkeleton />
           ) : visibleEntries.length === 0 && !(searchScope === 'recursive' && searchFilter.trim()) && entries.length === 0 ? (
-            <div className="p-10 text-xs text-zinc-500 text-center space-y-1.5">
-              <div>Direktori ini masih kosong.</div>
-              <div className="text-[11px] text-zinc-400">
+            <div className="p-10 text-center space-y-2">
+              <div className="text-[14px] font-bold text-[var(--text)]">Direktori ini masih kosong.</div>
+              <div className="text-xs text-[var(--dim)]">
                 {canWrite
                   ? 'Seret file ke sini untuk mengunggah, atau klik "File Baru" untuk mulai dari template.'
                   : 'Folder workspace ini belum memiliki file.'}
               </div>
             </div>
           ) : visibleEntries.length === 0 ? (
-            <div className="p-8 text-xs text-zinc-500 text-center">
+            <div className="p-8 text-xs font-bold text-[var(--dim)] text-center">
               Tidak ada file atau folder yang cocok dengan &quot;{searchFilter}&quot;.
             </div>
           ) : (
             <>
               {canWrite && selectableEntries.length > 0 && (
-                <div className="px-3 sm:px-4 py-2 bg-zinc-50/80 dark:bg-zinc-900/50 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-[11px] text-zinc-500">
+                <div className="px-3.5 sm:px-4 py-2 bg-[var(--card2)]/65 border-b-[2px] border-[rgb(var(--wpc)/0.14)] flex items-center justify-between text-xs">
                   <label className="inline-flex items-center gap-3 cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={allSelectableChecked}
                       onChange={toggleSelectAll}
                       aria-label="Pilih semua item"
-                      className="w-4 h-4 rounded border-zinc-300 dark:border-zinc-700 accent-zinc-900 dark:accent-zinc-100 cursor-pointer"
+                      className="w-4 h-4 rounded accent-[rgb(var(--acc))] cursor-pointer"
                     />
-                    <span className="font-medium text-zinc-600 dark:text-zinc-400 tabular-nums">
+                    <span className="font-bold text-[var(--dim)] tabular-nums">
                       {selectedPaths.length > 0
                         ? `${selectedPaths.length} dipilih`
                         : `${visibleEntries.length} item`}
                     </span>
                   </label>
-                  <span className="hidden sm:inline text-[10px] text-zinc-400">
+                  <span className="hidden sm:inline text-[11px] font-mono text-[var(--mute)]">
                     Drag &amp; drop file ke daftar untuk upload
                   </span>
                 </div>
@@ -1506,7 +1485,7 @@ export default function ServerFilesTab({
                     setMenuPosition(null);
                   }
                 }}
-                className="divide-y divide-zinc-100 dark:divide-zinc-800/70 overflow-y-auto max-h-[560px]"
+                className="divide-y-[2px] divide-[rgb(var(--wpc)/0.1)] overflow-y-auto max-h-[560px]"
               >
                 {visibleEntries.map((entry) => {
                   const isZip = entry.name.toLowerCase().endsWith('.zip');
@@ -1521,8 +1500,8 @@ export default function ServerFilesTab({
                   return (
                     <div
                       key={entry.path}
-                      className={`px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 sm:gap-3 text-xs transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/60 relative ${
-                        isChecked ? 'bg-zinc-100/70 dark:bg-zinc-900/80' : ''
+                      className={`px-3.5 sm:px-4 py-2.5 flex items-center justify-between gap-2 sm:gap-3 text-xs transition-colors hover:bg-[var(--card2)]/60 relative ${
+                        isChecked ? 'bg-[rgb(var(--acc)/0.12)]' : ''
                       }`}
                     >
                       <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -1533,7 +1512,7 @@ export default function ServerFilesTab({
                             checked={isChecked}
                             onChange={() => toggleSelectPath(entry.path)}
                             aria-label={`Pilih ${entry.name}`}
-                            className="w-4 h-4 rounded border-zinc-300 dark:border-zinc-700 accent-zinc-900 dark:accent-zinc-100 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed shrink-0"
+                            className="w-4 h-4 rounded accent-[rgb(var(--acc))] cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed shrink-0"
                           />
                         )}
 
@@ -1552,20 +1531,32 @@ export default function ServerFilesTab({
                           }}
                           className="flex-1 flex items-center gap-2.5 text-left min-w-0 py-0.5 cursor-pointer disabled:opacity-50"
                         >
-                          {isDir ? (
-                            <Folder className="w-4 h-4 text-zinc-500 dark:text-zinc-400 shrink-0" />
-                          ) : isZip ? (
-                            <FileArchive className="w-4 h-4 text-zinc-600 dark:text-zinc-300 shrink-0" />
-                          ) : isImage ? (
-                            <ImageIcon className="w-4 h-4 text-cyan-600 dark:text-cyan-400 shrink-0" />
-                          ) : (
-                            <FileCode2 className="w-4 h-4 text-zinc-400 shrink-0" />
-                          )}
+                          <span
+                            className={`zh-qi !w-8 !h-8 !rounded-[10px] ${
+                              isDir
+                                ? 'bg-[var(--yellow)] text-[#241a00]'
+                                : isZip
+                                ? 'bg-[var(--pink)] text-[#360c20]'
+                                : isImage
+                                ? 'bg-[var(--sky)] text-[#0b2438]'
+                                : 'bg-[var(--card2)] text-[var(--text)]'
+                            }`}
+                          >
+                            {isDir ? (
+                              <Folder className="w-4 h-4" />
+                            ) : isZip ? (
+                              <FileArchive className="w-4 h-4" />
+                            ) : isImage ? (
+                              <ImageIcon className="w-4 h-4" />
+                            ) : (
+                              <FileCode2 className="w-4 h-4" />
+                            )}
+                          </span>
                           <span
                             className={`font-mono truncate ${
                               isDir || canEdit || isImage
-                                ? 'font-medium text-zinc-900 dark:text-zinc-100'
-                                : 'text-zinc-500 dark:text-zinc-400'
+                                ? 'font-bold text-[var(--text)]'
+                                : 'text-[var(--dim)]'
                             }`}
                           >
                             {isRecursiveResult ? entry.path : entry.name}
@@ -1575,11 +1566,11 @@ export default function ServerFilesTab({
 
                       <div className="flex items-center gap-3 shrink-0">
                         {entry.type === 'file' && (
-                          <span className="text-[11px] font-mono tabular-nums text-zinc-400 dark:text-zinc-500 hidden sm:inline">
+                          <span className="text-[11px] font-mono tabular-nums text-[var(--dim)] hidden sm:inline">
                             {formatBytes(entry.size)}
                           </span>
                         )}
-                        <span className="text-[11px] text-zinc-400 dark:text-zinc-500 hidden md:inline w-24 text-right truncate">
+                        <span className="text-[11px] text-[var(--mute)] hidden md:inline w-24 text-right truncate">
                           {formatUpdatedRelative(entry.updatedAt)}
                         </span>
 
@@ -1613,7 +1604,7 @@ export default function ServerFilesTab({
                               aria-label={`Menu aksi ${entry.name}`}
                               aria-haspopup="menu"
                               aria-expanded={activeMenuPath === entry.path}
-                              className="w-8 h-8 rounded flex items-center justify-center text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                              className="zh-ib !w-8 !h-8 !rounded-[10px]"
                             >
                               <MoreHorizontal className="w-4 h-4" />
                             </button>
@@ -1628,16 +1619,16 @@ export default function ServerFilesTab({
                                   bottom: menuPosition.bottom,
                                   right: menuPosition.right,
                                 }}
-                                className="w-48 rounded-md shadow-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 py-1 z-50 text-xs"
+                                className="zh-card w-48 py-1.5 z-50 text-xs font-bold"
                               >
                                 {isImage && (
                                   <button
                                     type="button"
                                     role="menuitem"
                                     onClick={() => void openImagePreview(entry.path)}
-                                    className="w-full px-3 py-2 text-left text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+                                    className="w-full px-3 py-2 text-left text-[var(--text)] hover:bg-[var(--card2)] flex items-center gap-2 cursor-pointer"
                                   >
-                                    <Eye className="w-3.5 h-3.5 text-cyan-500 shrink-0" />
+                                    <Eye className="w-3.5 h-3.5 text-[var(--blue)] shrink-0" />
                                     <span>Lihat Gambar</span>
                                   </button>
                                 )}
@@ -1647,9 +1638,9 @@ export default function ServerFilesTab({
                                     type="button"
                                     role="menuitem"
                                     onClick={() => void handleDownloadFile(entry.path, entry.name)}
-                                    className="w-full px-3 py-2 text-left text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+                                    className="w-full px-3 py-2 text-left text-[var(--text)] hover:bg-[var(--card2)] flex items-center gap-2 cursor-pointer"
                                   >
-                                    <Download className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400 shrink-0" />
+                                    <Download className="w-3.5 h-3.5 text-[var(--dim)] shrink-0" />
                                     <span>Unduh File</span>
                                   </button>
                                 )}
@@ -1659,9 +1650,9 @@ export default function ServerFilesTab({
                                     type="button"
                                     role="menuitem"
                                     onClick={() => void handleDuplicateEntry(entry.path)}
-                                    className="w-full px-3 py-2 text-left text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+                                    className="w-full px-3 py-2 text-left text-[var(--text)] hover:bg-[var(--card2)] flex items-center gap-2 cursor-pointer"
                                   >
-                                    <CopyPlus className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400 shrink-0" />
+                                    <CopyPlus className="w-3.5 h-3.5 text-[var(--dim)] shrink-0" />
                                     <span>Duplikasi</span>
                                   </button>
                                 )}
@@ -1675,9 +1666,9 @@ export default function ServerFilesTab({
                                       setRenameModalPath(entry.path);
                                       setRenameValue(entry.name);
                                     }}
-                                    className="w-full px-3 py-2 text-left text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+                                    className="w-full px-3 py-2 text-left text-[var(--text)] hover:bg-[var(--card2)] flex items-center gap-2 cursor-pointer"
                                   >
-                                    <Pencil className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400 shrink-0" />
+                                    <Pencil className="w-3.5 h-3.5 text-[var(--dim)] shrink-0" />
                                     <span>Ganti Nama</span>
                                   </button>
                                 )}
@@ -1691,9 +1682,9 @@ export default function ServerFilesTab({
                                       setMoveModalPaths([entry.path]);
                                       setNewDestPath(entry.path);
                                     }}
-                                    className="w-full px-3 py-2 text-left text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+                                    className="w-full px-3 py-2 text-left text-[var(--text)] hover:bg-[var(--card2)] flex items-center gap-2 cursor-pointer"
                                   >
-                                    <Move className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400 shrink-0" />
+                                    <Move className="w-3.5 h-3.5 text-[var(--dim)] shrink-0" />
                                     <span>Pindahkan</span>
                                   </button>
                                 )}
@@ -1703,9 +1694,9 @@ export default function ServerFilesTab({
                                     type="button"
                                     role="menuitem"
                                     onClick={() => handleExtractZip(entry.path)}
-                                    className="w-full px-3 py-2 text-left text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+                                    className="w-full px-3 py-2 text-left text-[var(--text)] hover:bg-[var(--card2)] flex items-center gap-2 cursor-pointer"
                                   >
-                                    <FileArchive className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400 shrink-0" />
+                                    <FileArchive className="w-3.5 h-3.5 text-[var(--dim)] shrink-0" />
                                     <span>Ekstrak ZIP</span>
                                   </button>
                                 )}
@@ -1715,9 +1706,9 @@ export default function ServerFilesTab({
                                     type="button"
                                     role="menuitem"
                                     onClick={() => handleArchivePaths([entry.path])}
-                                    className="w-full px-3 py-2 text-left text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+                                    className="w-full px-3 py-2 text-left text-[var(--text)] hover:bg-[var(--card2)] flex items-center gap-2 cursor-pointer"
                                   >
-                                    <FileArchive className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400 shrink-0" />
+                                    <FileArchive className="w-3.5 h-3.5 text-[var(--dim)] shrink-0" />
                                     <span>Arsipkan (.zip)</span>
                                   </button>
                                 )}
@@ -1727,7 +1718,7 @@ export default function ServerFilesTab({
                                     type="button"
                                     role="menuitem"
                                     onClick={() => handleDeleteEntry(entry.path)}
-                                    className="w-full px-3 py-2 text-left text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 flex items-center gap-2 cursor-pointer"
+                                    className="w-full px-3 py-2 text-left text-[var(--red)] hover:bg-[var(--card2)] flex items-center gap-2 cursor-pointer"
                                   >
                                     <Trash2 className="w-3.5 h-3.5 shrink-0" />
                                     <span>Hapus</span>
@@ -1749,7 +1740,7 @@ export default function ServerFilesTab({
 
       {canWrite && !selectedFile && selectedPaths.length > 0 && (
         <div className="sticky bottom-4 z-30 flex justify-center pointer-events-none">
-          <div className="pointer-events-auto inline-flex flex-wrap items-center gap-2 px-3 py-2 rounded-lg bg-white/95 dark:bg-zinc-900/95 backdrop-blur border border-zinc-200 dark:border-zinc-700 shadow-2xl">
+          <div className="zh-card-lg pointer-events-auto inline-flex flex-wrap items-center gap-2 px-3.5 py-2.5">
             <button
               type="button"
               disabled={bulkBusy}
@@ -1757,7 +1748,7 @@ export default function ServerFilesTab({
                 setMoveModalPaths(selectedPaths);
                 setNewDestPath(currentDir);
               }}
-              className="h-8 px-3 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 hover:opacity-90 disabled:opacity-50 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-opacity"
+              className="zh-btn xs"
             >
               <Move className="w-3.5 h-3.5 shrink-0" />
               <span>Move</span>
@@ -1766,7 +1757,7 @@ export default function ServerFilesTab({
               type="button"
               disabled={bulkBusy}
               onClick={() => handleArchivePaths(selectedPaths)}
-              className="h-8 px-3 rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-200 dark:hover:bg-zinc-700 disabled:opacity-50 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="zh-btn sec xs"
             >
               <FileArchive className="w-3.5 h-3.5 shrink-0" />
               <span>Archive</span>
@@ -1775,7 +1766,7 @@ export default function ServerFilesTab({
               type="button"
               disabled={bulkBusy}
               onClick={handleBulkDelete}
-              className="h-8 px-3 rounded-md border border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 disabled:opacity-50 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="zh-btn red xs"
             >
               <Trash2 className="w-3.5 h-3.5 shrink-0" />
               <span>Delete</span>
@@ -1786,7 +1777,7 @@ export default function ServerFilesTab({
 
       {(previewImage || loadingPreview) && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-xs p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Preview gambar"
@@ -1794,20 +1785,22 @@ export default function ServerFilesTab({
             if (e.target === e.currentTarget && !loadingPreview) closeImagePreview();
           }}
         >
-          <div className="w-full max-w-3xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
-            <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2 shrink-0">
+          <div className="zh-card-lg w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="px-4 py-3 border-b-[2.5px] border-[var(--ink)] bg-[var(--card2)] flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
-                <ImageIcon className="w-4 h-4 text-cyan-500 shrink-0" />
-                <span className="text-xs font-mono font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                <span className="zh-qi !w-8 !h-8 bg-[var(--sky)] text-[#0b2438]">
+                  <ImageIcon className="w-4 h-4" />
+                </span>
+                <span className="text-xs font-mono font-bold text-[var(--text)] truncate">
                   {previewImage?.path || 'Memuat gambar...'}
                 </span>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
                 {previewImage && (
                   <button
                     type="button"
                     onClick={() => void handleDownloadFile(previewImage.path)}
-                    className="h-7 px-2.5 rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                    className="zh-btn sec xs"
                   >
                     <Download className="w-3 h-3" />
                     <span>Unduh</span>
@@ -1817,21 +1810,21 @@ export default function ServerFilesTab({
                   type="button"
                   onClick={closeImagePreview}
                   aria-label="Tutup preview gambar"
-                  className="w-7 h-7 rounded flex items-center justify-center text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                  className="zh-ib !w-8 !h-8"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
-            <div className="p-4 flex-1 overflow-auto flex items-center justify-center bg-zinc-950/95 min-h-[240px]">
+            <div className="p-4 flex-1 overflow-auto flex items-center justify-center bg-[#0b1024] min-h-[240px]">
               {loadingPreview || !previewImage ? (
-                <div className="text-xs font-mono text-zinc-400">Memuat gambar...</div>
+                <div className="text-xs font-mono text-slate-300">Memuat gambar...</div>
               ) : (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
                   src={previewImage.url}
                   alt={previewImage.path}
-                  className="max-w-full max-h-[70vh] object-contain rounded border border-zinc-800"
+                  className="max-w-full max-h-[70vh] object-contain rounded-[14px] border-[2px] border-[var(--ink)]"
                 />
               )}
             </div>

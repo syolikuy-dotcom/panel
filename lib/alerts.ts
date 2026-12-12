@@ -4,15 +4,18 @@ import Swal from 'sweetalert2';
 import { toast } from 'sonner';
 
 function isDarkTheme(): boolean {
-  if (typeof document === 'undefined') return true;
-  return document.documentElement.classList.contains('dark');
+  if (typeof document === 'undefined') return false;
+  return (
+    document.documentElement.classList.contains('dark') ||
+    document.documentElement.getAttribute('data-theme') === 'dark'
+  );
 }
 
 function getBaseColors() {
   const dark = isDarkTheme();
   return {
-    background: dark ? '#111114' : '#ffffff',
-    color: dark ? '#f4f4f5' : '#09090b',
+    background: dark ? '#242c58' : '#fff8e8',
+    color: dark ? '#f2f5ff' : '#1b1b1b',
   };
 }
 
@@ -39,7 +42,7 @@ export async function showErrorAlert(title: string, text?: string): Promise<void
     title,
     text,
     confirmButtonText: 'Tutup',
-    confirmButtonColor: '#dc2626',
+    confirmButtonColor: isDarkTheme() ? '#ff5d6c' : '#e5484d',
     heightAuto: false,
     background: colors.background,
     color: colors.color,
@@ -58,7 +61,7 @@ export async function showWarningAlert(title: string, text?: string): Promise<vo
     title,
     text,
     confirmButtonText: 'Mengerti',
-    confirmButtonColor: '#d97706',
+    confirmButtonColor: isDarkTheme() ? '#ffd45e' : '#f2c94c',
     heightAuto: false,
     background: colors.background,
     color: colors.color,
@@ -78,6 +81,7 @@ export async function showConfirmDialog(options: {
   destructive?: boolean;
 }): Promise<boolean> {
   const colors = getBaseColors();
+  const dark = isDarkTheme();
   const result = await Swal.fire({
     icon: options.destructive ? 'warning' : 'question',
     title: options.title,
@@ -85,8 +89,12 @@ export async function showConfirmDialog(options: {
     showCancelButton: true,
     confirmButtonText: options.confirmText || 'Konfirmasi',
     cancelButtonText: options.cancelText || 'Batal',
-    confirmButtonColor: options.destructive ? '#dc2626' : '#0891b2',
-    cancelButtonColor: isDarkTheme() ? '#27272a' : '#71717a',
+    confirmButtonColor: options.destructive
+      ? dark
+        ? '#ff5d6c'
+        : '#e5484d'
+      : '#2ecc71',
+    cancelButtonColor: dark ? '#38447d' : '#ecdcb6',
     reverseButtons: true,
     heightAuto: false,
     background: colors.background,

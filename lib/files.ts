@@ -244,7 +244,7 @@ export function listServerFiles(serverId: string, relDir = ''): FileEntry[] {
 
 export function readServerFile(serverId: string, relPath: string): { content: string; size: number } {
   if (isProtectedSystemPath(relPath)) {
-    throw new Error('Direktori database sistem (.cmnty_db) dikelola melalui tab Databases.');
+    throw new Error('Direktori sistem (.cmnty_db) dilindungi.');
   }
   const baseDir = ensureServerDir(serverId);
   const target = resolveSafePath(baseDir, relPath);
@@ -318,7 +318,7 @@ export function writeServerFileBuffer(
   scanTextHint?: string
 ): void {
   if (isProtectedSystemPath(relPath)) {
-    throw new Error('Direktori database sistem (.cmnty_db) dikelola melalui tab Databases.');
+    throw new Error('Direktori sistem (.cmnty_db) dilindungi.');
   }
   const baseDir = ensureServerDir(serverId);
   const target = resolveSafePath(baseDir, relPath);
@@ -442,7 +442,7 @@ export function finalizeChunkedUpload(
 
 export function createServerEntry(serverId: string, relPath: string, type: 'file' | 'directory'): void {
   if (isProtectedSystemPath(relPath)) {
-    throw new Error('Direktori database sistem (.cmnty_db) dikelola melalui tab Databases.');
+    throw new Error('Direktori sistem (.cmnty_db) dilindungi.');
   }
   const baseDir = ensureServerDir(serverId);
   const target = resolveSafePath(baseDir, relPath);
@@ -469,7 +469,7 @@ export function deleteServerEntry(serverId: string, relPath: string): void {
     throw new Error('Tidak dapat menghapus direktori root server.');
   }
   if (isProtectedSystemPath(relPath)) {
-    throw new Error('Direktori database sistem (.cmnty_db) dikelola otomatis oleh tab Databases dan tidak dapat dihapus.');
+    throw new Error('Direktori sistem (.cmnty_db) dilindungi dan tidak dapat dihapus.');
   }
   const target = resolveSafePath(baseDir, relPath);
   assertRealContainment(baseDir, target);
@@ -667,7 +667,7 @@ export function archiveServerEntries(
     throw new Error('Pilih minimal satu file atau folder untuk diarsipkan.');
   }
   if (cleanPaths.some((p) => isProtectedSystemPath(p))) {
-    throw new Error('Gunakan fitur Export pada tab Databases untuk mengekspor file database.');
+    throw new Error('Direktori sistem (.cmnty_db) tidak dapat diarsipkan.');
   }
 
   const targetDir = resolveSafePath(baseDir, currentDir);
@@ -756,7 +756,7 @@ export function readServerFileRaw(
   relPath: string
 ): { buffer: Buffer; filename: string } {
   if (isProtectedSystemPath(relPath)) {
-    throw new Error('Gunakan fitur Export pada tab Databases untuk mengunduh file database.');
+    throw new Error('Direktori sistem (.cmnty_db) dilindungi dan tidak dapat diunduh.');
   }
   const baseDir = ensureServerDir(serverId);
   const target = resolveSafePath(baseDir, relPath);

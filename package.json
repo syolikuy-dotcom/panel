@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev -p 3000 -H 0.0.0.0",
     "build": "NODE_ENV=production next build",
+    "postbuild": "node -e \"const fs=require('fs');if(fs.existsSync('.next/standalone')){fs.mkdirSync('.next/standalone/.next',{recursive:true});fs.rmSync('.next/standalone/.next/static',{recursive:true,force:true});if(fs.existsSync('.next/static'))fs.cpSync('.next/static','.next/standalone/.next/static',{recursive:true});if(fs.existsSync('public')){fs.rmSync('.next/standalone/public',{recursive:true,force:true});fs.cpSync('public','.next/standalone/public',{recursive:true});}}\"",
     "start": "next start -p 3000 -H 0.0.0.0",
     "lint": "eslint .",
     "clean": "next clean"
@@ -19,6 +20,7 @@
     "@codemirror/view": "^6.44.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/plus-jakarta-sans": "^5.3.1",
+    "@fontsource/space-grotesk": "^5.3.1",
     "@hookform/resolvers": "^5.2.1",
     "@types/adm-zip": "^0.5.8",
     "@types/jquery": "^4.0.1",

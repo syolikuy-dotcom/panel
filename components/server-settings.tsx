@@ -15,7 +15,6 @@ import {
   Network,
   Plus,
   Save,
-  Server,
   ShieldAlert,
   ShieldCheck,
   Terminal,
@@ -32,6 +31,7 @@ import {
   showErrorToast,
   showSuccessToast,
 } from '@/lib/alerts';
+import { ZhIconCrown, ZhIconServer } from './zhaher-icons';
 import type { ServerWithMetrics } from '@/lib/types';
 
 interface ServerSettingsTabProps {
@@ -119,7 +119,6 @@ export default function ServerSettingsTab({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
 
-  // Visual .env Manager state
   const [envRows, setEnvRows] = useState<EnvRow[]>([]);
   const [envLoading, setEnvLoading] = useState(true);
   const [envSaving, setEnvSaving] = useState(false);
@@ -128,7 +127,6 @@ export default function ServerSettingsTab({
   const [revealEnvValues, setRevealEnvValues] = useState(false);
   const envIdCounterRef = useRef(0);
 
-  // Admin Governance state
   const [suspendReasonInput, setSuspendReasonInput] = useState('');
   const [suspendBusy, setSuspendBusy] = useState(false);
   const isSuspended = Boolean(server.suspended);
@@ -526,65 +524,65 @@ export default function ServerSettingsTab({
   const presets = STARTUP_PRESETS[server.runtime] || [];
 
   return (
-    <div className="space-y-6 max-w-3xl pb-12">
+    <div className="space-y-5 max-w-4xl pb-12">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <h2 className="text-sm font-semibold tracking-tight text-zinc-800 dark:text-zinc-200">
+          <h2 className="text-[17px] font-bold tracking-tight text-[var(--text)]">
             Pengaturan Server
           </h2>
-          <span className="text-[11px] font-mono text-zinc-500" role="status">
-            {saveStatus === 'saving'
-              ? 'Menyimpan...'
-              : saveStatus === 'saved' && !saveError
-              ? 'Tersimpan otomatis'
-              : ''}
-          </span>
+          {saveStatus === 'saving' ? (
+            <span className="zh-tag" role="status">
+              Menyimpan...
+            </span>
+          ) : saveStatus === 'saved' && !saveError ? (
+            <span className="zh-tag acc" role="status">
+              Tersimpan otomatis
+            </span>
+          ) : null}
         </div>
 
-        <button
-          type="button"
-          onClick={handleExportConfig}
-          className="h-8 px-3 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-        >
+        <button type="button" onClick={handleExportConfig} className="zh-btn sec sm">
           <Download className="w-3.5 h-3.5" />
           <span>Ekspor Config JSON</span>
         </button>
       </div>
 
       {isSuspended && (
-        <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3.5 flex items-start gap-2.5 text-xs text-red-700 dark:text-red-300">
-          <Ban className="w-4 h-4 shrink-0 text-red-500 mt-0.5" />
+        <div className="zh-warn">
+          <span className="zh-qi !w-9 !h-9 bg-[var(--red)] text-white shrink-0">
+            <Ban className="w-4 h-4" />
+          </span>
           <div className="min-w-0">
-            <div className="font-semibold">Pengaturan Server Dikunci (Disuspend)</div>
-            <div className="text-[11px] mt-0.5 text-red-600/90 dark:text-red-300/90">
+            <div className="font-bold text-[13px]">Pengaturan Server Dikunci (Disuspend)</div>
+            <div className="text-xs mt-0.5">
               {server.suspendedReason || 'Server ini sedang disuspend oleh administrator.'} Perubahan startup, resource, dan .env tidak dapat dilakukan hingga suspend dicabut.
             </div>
           </div>
         </div>
       )}
 
-      <div className="space-y-6">
+      <div className="space-y-5">
         {/* Runtime & Container Isolation Info */}
-        <div className="bg-zinc-50 dark:bg-zinc-900/40 border border-zinc-200 dark:border-zinc-800 rounded-lg p-4 sm:p-5 space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-zinc-200 dark:border-zinc-800">
-            <div className="flex items-center gap-2">
-              <Server className="w-4 h-4 text-zinc-400" />
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-800 dark:text-zinc-200">
+        <div className="zh-card p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-[2px] border-[rgb(var(--wpc)/0.14)]">
+            <div className="flex items-center gap-2.5">
+              <span className="zh-qi !w-9 !h-9 bg-[var(--sky)] text-[#0b2438]">
+                <ZhIconServer className="w-4 h-4" />
+              </span>
+              <h3 className="text-[14px] font-bold text-[var(--text)]">
                 Informasi Runtime &amp; Isolasi
               </h3>
             </div>
-            <span className="text-[11px] font-mono text-zinc-500">
+            <span className={server.runtime === 'nodejs' ? 'zh-tag acc' : 'zh-tag sky'}>
               {server.runtime === 'nodejs' ? 'Node.js Runtime' : 'Python Runtime'}
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div className="px-3 py-2 rounded bg-white dark:bg-zinc-950/70 border border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between gap-2 min-w-0">
+            <div className="zh-card-sm px-3.5 py-2.5 bg-[var(--card2)] flex items-center justify-between gap-2 min-w-0">
               <div className="min-w-0">
-                <div className="text-[11px] text-zinc-500">Server UUID / ID</div>
-                <div className="font-mono text-zinc-900 dark:text-zinc-100 truncate">
-                  {server.id}
-                </div>
+                <div className="text-[11px] font-bold text-[var(--dim)]">Server UUID / ID</div>
+                <div className="font-mono font-bold text-[var(--text)] truncate">{server.id}</div>
               </div>
               <button
                 type="button"
@@ -597,36 +595,36 @@ export default function ServerSettingsTab({
                   }
                 }}
                 aria-label="Salin Server ID"
-                className="w-7 h-7 rounded border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center text-zinc-500 cursor-pointer shrink-0"
+                className="zh-ib !w-8 !h-8 !rounded-[10px]"
               >
-                {copiedId ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedId ? (
+                  <Check className="w-3.5 h-3.5 text-[var(--ok)]" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
               </button>
             </div>
 
-            <div className="px-3 py-2 rounded bg-white dark:bg-zinc-950/70 border border-zinc-200/80 dark:border-zinc-800/80 min-w-0">
-              <div className="text-[11px] text-zinc-500">Endpoint &amp; Direktori Kerja</div>
-              <div className="font-mono text-zinc-900 dark:text-zinc-100 truncate tabular-nums">
+            <div className="zh-card-sm px-3.5 py-2.5 bg-[var(--card2)] min-w-0">
+              <div className="text-[11px] font-bold text-[var(--dim)]">Endpoint &amp; Direktori Kerja</div>
+              <div className="font-mono font-bold text-[var(--text)] truncate tabular-nums">
                 0.0.0.0:{server.port} · /home/container
               </div>
             </div>
 
-            <div className="px-3 py-2 rounded bg-white dark:bg-zinc-950/70 border border-zinc-200/80 dark:border-zinc-800/80 min-w-0">
-              <div className="text-[11px] text-zinc-500">Kepemilikan &amp; Akses</div>
-              <div className="text-zinc-900 dark:text-zinc-100 truncate">
+            <div className="zh-card-sm px-3.5 py-2.5 bg-[var(--card2)] min-w-0">
+              <div className="text-[11px] font-bold text-[var(--dim)]">Kepemilikan &amp; Akses</div>
+              <div className="font-bold text-[var(--text)] truncate">
                 {server.ownerName ? `${server.ownerName} · ` : ''}
-                <span className="font-mono text-[11px] text-zinc-500">
-                  {server.accessRole === 'subuser'
-                    ? 'Kolaborator'
-                    : server.accessRole === 'admin'
-                    ? 'Admin'
-                    : 'Pemilik Utama'}
+                <span className="font-mono text-[11px] text-[var(--dim)]">
+                  {server.accessRole === 'admin' ? 'Admin' : 'Pemilik Utama'}
                 </span>
               </div>
             </div>
 
-            <div className="px-3 py-2 rounded bg-white dark:bg-zinc-950/70 border border-zinc-200/80 dark:border-zinc-800/80 min-w-0">
-              <div className="text-[11px] text-zinc-500">Dibuat Pada</div>
-              <div className="font-mono text-zinc-900 dark:text-zinc-100 truncate tabular-nums">
+            <div className="zh-card-sm px-3.5 py-2.5 bg-[var(--card2)] min-w-0">
+              <div className="text-[11px] font-bold text-[var(--dim)]">Dibuat Pada</div>
+              <div className="font-mono font-bold text-[var(--text)] truncate tabular-nums">
                 {new Date(server.createdAt).toLocaleString('id-ID', {
                   dateStyle: 'medium',
                   timeStyle: 'short',
@@ -635,39 +633,39 @@ export default function ServerSettingsTab({
             </div>
           </div>
 
-          <div className="pt-2 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-2">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
-              <Network className="w-3.5 h-3.5 text-cyan-500" />
-              <span>Alokasi Jaringan &amp; Koneksi Internal</span>
+          <div className="pt-2 border-t-[2px] border-dashed border-[rgb(var(--wpc)/0.14)] space-y-2">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text)]">
+              <Network className="w-3.5 h-3.5 text-[var(--blue)]" />
+              <span>Alokasi Jaringan &amp; Isolasi Container</span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-mono text-zinc-600 dark:text-zinc-400">
-              <div className="px-2.5 py-1.5 rounded bg-white dark:bg-zinc-950/70 border border-zinc-200/80 dark:border-zinc-800/80 truncate tabular-nums">
-                Bind Host: <span className="text-zinc-900 dark:text-zinc-100">0.0.0.0:{server.port}</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11.5px] font-mono text-[var(--dim)]">
+              <div className="px-3 py-2 rounded-[11px] bg-[var(--card2)] border-[2px] border-[var(--ink)] truncate tabular-nums">
+                Bind Host: <span className="font-bold text-[var(--text)]">0.0.0.0:{server.port}</span>
               </div>
-              <div className="px-2.5 py-1.5 rounded bg-white dark:bg-zinc-950/70 border border-zinc-200/80 dark:border-zinc-800/80 truncate tabular-nums">
-                Loopback: <span className="text-zinc-900 dark:text-zinc-100">127.0.0.1:{server.port}</span>
+              <div className="px-3 py-2 rounded-[11px] bg-[var(--card2)] border-[2px] border-[var(--ink)] truncate tabular-nums">
+                Loopback: <span className="font-bold text-[var(--text)]">127.0.0.1:{server.port}</span>
               </div>
-              <div className="px-2.5 py-1.5 rounded bg-white dark:bg-zinc-950/70 border border-zinc-200/80 dark:border-zinc-800/80 truncate tabular-nums">
-                Env Suntik: <span className="text-zinc-900 dark:text-zinc-100">PORT={server.port}</span>
+              <div className="px-3 py-2 rounded-[11px] bg-[var(--card2)] border-[2px] border-[var(--ink)] truncate tabular-nums">
+                Env Suntik: <span className="font-bold text-[var(--text)]">PORT={server.port}</span>
               </div>
-              <div className="px-2.5 py-1.5 rounded bg-white dark:bg-zinc-950/70 border border-zinc-200/80 dark:border-zinc-800/80 truncate">
-                Direktori DB: <span className="text-zinc-900 dark:text-zinc-100">.cmnty_db/</span>
+              <div className="px-3 py-2 rounded-[11px] bg-[var(--card2)] border-[2px] border-[var(--ink)] truncate">
+                Workspace: <span className="font-bold text-[var(--text)]">Terisolasi per instance</span>
               </div>
             </div>
           </div>
         </div>
 
         {/* Startup Command */}
-        <div className="bg-zinc-50 dark:bg-zinc-900/40 border border-zinc-200 dark:border-zinc-800 rounded-lg p-4 sm:p-5 space-y-4">
-          <div className="flex items-center gap-2 pb-3 border-b border-zinc-200 dark:border-zinc-800">
-            <Terminal className="w-4 h-4 text-zinc-400" />
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-800 dark:text-zinc-200">
-              Startup Command
-            </h3>
+        <div className="zh-card p-4 sm:p-5 space-y-4">
+          <div className="flex items-center gap-2.5 pb-3 border-b-[2px] border-[rgb(var(--wpc)/0.14)]">
+            <span className="zh-qi !w-9 !h-9 bg-[rgb(var(--acc))] text-[var(--me-t)]">
+              <Terminal className="w-4 h-4" />
+            </span>
+            <h3 className="text-[14px] font-bold text-[var(--text)]">Startup Command</h3>
           </div>
 
           <div className="space-y-2">
-            <label htmlFor="startup-input" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+            <label htmlFor="startup-input" className="block text-xs font-bold text-[var(--text)]">
               Perintah Startup
             </label>
             <input
@@ -681,11 +679,11 @@ export default function ServerSettingsTab({
                 if (saveError) setSaveError(null);
               }}
               placeholder={server.runtime === 'nodejs' ? 'node index.js' : 'python3 -u main.py'}
-              className="w-full h-9 px-3 rounded bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-xs font-mono text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-500 disabled:opacity-50"
+              className="zh-inp font-mono text-xs disabled:opacity-50"
             />
             {presets.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                <span className="text-[11px] text-zinc-500 mr-0.5">Preset:</span>
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <span className="text-[11px] font-bold text-[var(--dim)] mr-0.5">Preset:</span>
                 {presets.map((preset) => (
                   <button
                     key={preset.command}
@@ -695,10 +693,8 @@ export default function ServerSettingsTab({
                       setStartupCommand(preset.command);
                       if (saveError) setSaveError(null);
                     }}
-                    className={`h-6 px-2 rounded border text-[11px] font-mono transition-colors cursor-pointer disabled:opacity-50 ${
-                      startupCommand.trim() === preset.command
-                        ? 'border-cyan-500/50 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300'
-                        : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:border-zinc-400 dark:hover:border-zinc-600'
+                    className={`zh-chip !h-7 !px-2.5 !text-[11px] font-mono ${
+                      startupCommand.trim() === preset.command ? 'on' : ''
                     }`}
                   >
                     {preset.label}
@@ -707,43 +703,47 @@ export default function ServerSettingsTab({
               </div>
             )}
             {saveError && (
-              <p className="text-[11px] text-red-500" role="status">
+              <p className="text-xs font-bold text-[var(--red)]" role="status">
                 {saveError}
               </p>
             )}
           </div>
 
-          <label className="flex items-center gap-2.5 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer pt-1">
-            <input
-              type="checkbox"
+          <div className="flex items-center justify-between gap-3 pt-2 border-t-[2px] border-dashed border-[rgb(var(--wpc)/0.14)]">
+            <span className="text-xs font-bold text-[var(--text)]">
+              Auto-restart otomatis saat proses berhenti
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={autoRestart}
+              aria-label="Auto-restart otomatis saat proses berhenti"
               disabled={isSuspended}
-              checked={autoRestart}
-              onChange={(e) => setAutoRestart(e.target.checked)}
-              className="w-4 h-4 rounded border-zinc-300 dark:border-zinc-700 accent-zinc-900 dark:accent-zinc-100 shrink-0 disabled:opacity-50"
+              onClick={() => setAutoRestart((v) => !v)}
+              className={`zh-sw ${autoRestart ? 'on' : ''} disabled:opacity-50`}
             />
-            <span>Auto-restart otomatis saat proses berhenti</span>
-          </label>
+          </div>
         </div>
 
         {/* Resource Allocation */}
-        <div className="bg-zinc-50 dark:bg-zinc-900/40 border border-zinc-200 dark:border-zinc-800 rounded-lg p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-zinc-200 dark:border-zinc-800">
-            <div className="flex items-center gap-2">
-              <Cpu className="w-4 h-4 text-zinc-400" />
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-800 dark:text-zinc-200">
-                Alokasi Resource
-              </h3>
+        <div className="zh-card p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-[2px] border-[rgb(var(--wpc)/0.14)]">
+            <div className="flex items-center gap-2.5">
+              <span className="zh-qi !w-9 !h-9 bg-[var(--yellow)] text-[#241a00]">
+                <Cpu className="w-4 h-4" />
+              </span>
+              <h3 className="text-[14px] font-bold text-[var(--text)]">Alokasi Resource</h3>
             </div>
             {hostInfo && (
-              <span className="text-[11px] font-mono text-zinc-500 tabular-nums">
-                Tersedia host: {hostInfo.availableMemoryMb} MB RAM · {hostInfo.availableCpuPercent}% CPU
+              <span className="zh-tag card2 font-mono tabular-nums">
+                Tersedia: {hostInfo.availableMemoryMb} MB · {hostInfo.availableCpuPercent}% CPU
               </span>
             )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
             <div className="space-y-1.5 min-w-0">
-              <label htmlFor="srv-mem-limit" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              <label htmlFor="srv-mem-limit" className="block text-xs font-bold text-[var(--text)]">
                 Batas Memori RAM
               </label>
               <select
@@ -754,7 +754,7 @@ export default function ServerSettingsTab({
                   setMemoryLimitMb(Number(e.target.value));
                   if (saveError) setSaveError(null);
                 }}
-                className="w-full h-9 px-3 rounded bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-xs font-mono text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-500 disabled:opacity-50"
+                className="zh-inp font-mono text-xs disabled:opacity-50"
               >
                 {memoryOptions.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -765,7 +765,7 @@ export default function ServerSettingsTab({
             </div>
 
             <div className="space-y-1.5 min-w-0">
-              <label htmlFor="srv-cpu-limit" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              <label htmlFor="srv-cpu-limit" className="block text-xs font-bold text-[var(--text)]">
                 Batas CPU
               </label>
               <select
@@ -776,7 +776,7 @@ export default function ServerSettingsTab({
                   setCpuLimitPercent(Number(e.target.value));
                   if (saveError) setSaveError(null);
                 }}
-                className="w-full h-9 px-3 rounded bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-xs font-mono text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-500 disabled:opacity-50"
+                className="zh-inp font-mono text-xs disabled:opacity-50"
               >
                 {cpuOptions.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -789,16 +789,14 @@ export default function ServerSettingsTab({
         </div>
 
         {/* Detail Server */}
-        <div className="bg-zinc-50 dark:bg-zinc-900/40 border border-zinc-200 dark:border-zinc-800 rounded-lg p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-zinc-200 dark:border-zinc-800">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-800 dark:text-zinc-200">
-              Detail Server
-            </h3>
+        <div className="zh-card p-4 sm:p-5 space-y-4">
+          <div className="pb-3 border-b-[2px] border-[rgb(var(--wpc)/0.14)]">
+            <h3 className="text-[14px] font-bold text-[var(--text)]">Detail Server</h3>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
             <div className="space-y-1.5 min-w-0">
-              <label htmlFor="srv-name" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 truncate">
+              <label htmlFor="srv-name" className="block text-xs font-bold text-[var(--text)] truncate">
                 Nama Server
               </label>
               <input
@@ -811,12 +809,12 @@ export default function ServerSettingsTab({
                   setName(e.target.value);
                   if (saveError) setSaveError(null);
                 }}
-                className="w-full h-9 px-3 rounded bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-500 disabled:opacity-50"
+                className="zh-inp text-xs disabled:opacity-50"
               />
             </div>
 
             <div className="space-y-1.5 min-w-0">
-              <label htmlFor="srv-desc" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 truncate">
+              <label htmlFor="srv-desc" className="block text-xs font-bold text-[var(--text)] truncate">
                 Catatan
               </label>
               <input
@@ -829,12 +827,12 @@ export default function ServerSettingsTab({
                   if (saveError) setSaveError(null);
                 }}
                 placeholder="Deskripsi singkat"
-                className="w-full h-9 px-3 rounded bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-500 disabled:opacity-50"
+                className="zh-inp text-xs disabled:opacity-50"
               />
             </div>
 
-            <div className="space-y-1.5 col-span-2">
-              <label htmlFor="srv-port-edit" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+            <div className="space-y-1.5 sm:col-span-2">
+              <label htmlFor="srv-port-edit" className="block text-xs font-bold text-[var(--text)]">
                 Port Internal
               </label>
               <input
@@ -849,25 +847,25 @@ export default function ServerSettingsTab({
                 onChange={(e) => {
                   if (isAdmin && !isSuspended) setPortInput(e.target.value);
                 }}
-                className={
-                  isAdmin && !isSuspended
-                    ? 'w-full h-9 px-3 rounded bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-xs font-mono text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-500'
-                    : 'w-full h-9 px-3 rounded bg-zinc-100 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 text-xs font-mono text-zinc-500 dark:text-zinc-400 cursor-default focus:outline-none'
-                }
+                className={`zh-inp font-mono text-xs ${
+                  !isAdmin || isSuspended ? 'opacity-65 cursor-default' : ''
+                }`}
               />
               {isAdmin && portError && (
-                <p className="text-[11px] text-red-500">{portError}</p>
+                <p className="text-xs font-bold text-[var(--red)]">{portError}</p>
               )}
             </div>
           </div>
         </div>
 
         {/* Visual .env Manager */}
-        <div className="bg-zinc-50 dark:bg-zinc-900/40 border border-zinc-200 dark:border-zinc-800 rounded-lg p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-zinc-200 dark:border-zinc-800">
-            <div className="flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-zinc-400" />
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-800 dark:text-zinc-200">
+        <div className="zh-card p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-[2px] border-[rgb(var(--wpc)/0.14)]">
+            <div className="flex items-center gap-2.5">
+              <span className="zh-qi !w-9 !h-9 bg-[var(--pink)] text-[#360c20]">
+                <KeyRound className="w-4 h-4" />
+              </span>
+              <h3 className="text-[14px] font-bold text-[var(--text)]">
                 Environment Variables (.env)
               </h3>
             </div>
@@ -875,31 +873,31 @@ export default function ServerSettingsTab({
               <button
                 type="button"
                 onClick={() => setRevealEnvValues((v) => !v)}
-                className="h-7 px-2.5 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[11px] text-zinc-600 dark:text-zinc-300 inline-flex items-center gap-1 cursor-pointer"
+                className="zh-btn sec xs"
               >
-                {revealEnvValues ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                {revealEnvValues ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                 <span>{revealEnvValues ? 'Sembunyikan' : 'Tampilkan'}</span>
               </button>
               <button
                 type="button"
                 disabled={isSuspended}
                 onClick={addEnvRow}
-                className="h-7 px-2.5 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[11px] text-zinc-700 dark:text-zinc-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-45"
+                className="zh-btn xs"
               >
-                <Plus className="w-3 h-3" />
+                <Plus className="w-3.5 h-3.5" />
                 <span>Tambah</span>
               </button>
             </div>
           </div>
 
           {envLoading ? (
-            <div className="text-xs text-zinc-500 py-2">Memuat variabel .env...</div>
+            <div className="text-xs text-[var(--dim)] py-2">Memuat variabel .env...</div>
           ) : envRows.length === 0 ? (
-            <div className="text-xs text-zinc-500 py-2">
-              Belum ada variabel di file <code className="font-mono">.env</code>. Klik &quot;Tambah&quot; untuk menambahkan environment variable.
+            <div className="text-xs text-[var(--dim)] py-2">
+              Belum ada variabel di file <code className="font-mono font-bold">.env</code>. Klik &quot;Tambah&quot; untuk menambahkan environment variable.
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {envRows.map((row) => (
                 <div key={row.id} className="grid grid-cols-12 gap-2 items-center">
                   <input
@@ -909,7 +907,7 @@ export default function ServerSettingsTab({
                     value={row.key}
                     onChange={(e) => updateEnvRow(row.id, 'key', e.target.value)}
                     placeholder="NAMA_KEY"
-                    className="col-span-5 h-8 px-2.5 rounded bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-xs font-mono text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-500 disabled:opacity-50"
+                    className="col-span-5 zh-inp !min-h-[38px] font-mono text-xs disabled:opacity-50"
                   />
                   <input
                     type={revealEnvValues ? 'text' : 'password'}
@@ -918,7 +916,7 @@ export default function ServerSettingsTab({
                     value={row.value}
                     onChange={(e) => updateEnvRow(row.id, 'value', e.target.value)}
                     placeholder="nilai"
-                    className="col-span-6 h-8 px-2.5 rounded bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-xs font-mono text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-500 disabled:opacity-50"
+                    className="col-span-6 zh-inp !min-h-[38px] font-mono text-xs disabled:opacity-50"
                   />
                   <div className="col-span-1 flex justify-end">
                     <button
@@ -926,7 +924,7 @@ export default function ServerSettingsTab({
                       disabled={isSuspended}
                       onClick={() => removeEnvRow(row.id)}
                       aria-label={`Hapus variabel ${row.key || 'env'}`}
-                      className="w-8 h-8 rounded border border-zinc-200 dark:border-zinc-800 hover:border-red-500/40 hover:bg-red-500/10 text-zinc-400 hover:text-red-500 flex items-center justify-center cursor-pointer transition-colors disabled:opacity-40"
+                      className="zh-ib !w-9 !h-9 text-[var(--red)] hover:bg-[var(--red)] hover:text-white disabled:opacity-40"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -936,15 +934,15 @@ export default function ServerSettingsTab({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-200/80 dark:border-zinc-800/80">
-            <span className="text-[11px] text-zinc-500">
-              Variabel <code className="font-mono">PORT={server.port}</code> disuntikkan otomatis saat server berjalan.
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t-[2px] border-dashed border-[rgb(var(--wpc)/0.14)]">
+            <span className="text-xs text-[var(--dim)]">
+              Variabel <code className="font-mono font-bold">PORT={server.port}</code> disuntikkan otomatis saat server berjalan.
             </span>
             <button
               type="button"
               disabled={isSuspended || envSaving || !envDirty}
               onClick={saveDotEnv}
-              className="h-8 px-3.5 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 hover:opacity-90 disabled:opacity-40 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="zh-btn sm"
             >
               <Save className="w-3.5 h-3.5" />
               <span>{envSaving ? 'Menyimpan...' : 'Simpan .env'}</span>
@@ -954,25 +952,22 @@ export default function ServerSettingsTab({
       </div>
 
       {isAdmin && (
-        <div className="bg-amber-500/5 border border-amber-500/25 rounded-lg p-4 sm:p-5 space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-amber-500/20">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-amber-500" />
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-                Admin Governance
-              </h3>
+        <div className="zh-ow-hero space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b-[2px] border-[#241a00]/20">
+            <div className="flex items-center gap-2.5">
+              <span className="zh-ow-crown !w-10 !h-10">
+                <ZhIconCrown className="w-5 h-5" />
+              </span>
+              <h3 className="text-[14px] font-bold">Admin Governance</h3>
             </div>
-            <Link
-              href="/admin/server"
-              className="text-[11px] font-medium text-cyan-600 dark:text-cyan-400 hover:underline"
-            >
+            <Link href="/admin/server" className="zh-btn sec xs">
               Kelola Transfer Pemilik di Admin →
             </Link>
           </div>
 
-          <p className="text-xs text-zinc-600 dark:text-zinc-400">
+          <p className="text-xs font-semibold">
             {isSuspended
-              ? 'Server ini sedang dalam status SUSPEND. Mencabut suspend akan mengembalikan akses start/restart, file, database, dan backup kepada pemilik.'
+              ? 'Server ini sedang dalam status SUSPEND. Mencabut suspend akan mengembalikan akses start/restart, file, dan jadwal kepada pemilik.'
               : 'Men-suspend server akan langsung menghentikan proses yang berjalan dan mengunci seluruh operasi mutasi maupun eksekusi.'}
           </p>
 
@@ -981,9 +976,9 @@ export default function ServerSettingsTab({
               type="button"
               disabled={suspendBusy}
               onClick={() => void handleToggleSuspend(false)}
-              className="h-8 px-3.5 rounded bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+              className="zh-btn sm"
             >
-              <ShieldCheck className="w-3.5 h-3.5" />
+              <ShieldCheck className="w-4 h-4" />
               <span>{suspendBusy ? 'Memproses...' : 'Cabut Suspend Server'}</span>
             </button>
           ) : (
@@ -994,13 +989,13 @@ export default function ServerSettingsTab({
                 onChange={(e) => setSuspendReasonInput(e.target.value)}
                 placeholder="Alasan suspend (opsional, misal: Pemakaian CPU berlebih)"
                 maxLength={200}
-                className="flex-1 h-8 px-3 rounded bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-amber-500"
+                className="zh-inp flex-1 !min-h-[40px] text-xs"
               />
               <button
                 type="button"
                 disabled={suspendBusy}
                 onClick={() => void handleToggleSuspend(true)}
-                className="h-8 px-3.5 rounded border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 disabled:opacity-50 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                className="zh-btn red sm"
               >
                 <Ban className="w-3.5 h-3.5" />
                 <span>{suspendBusy ? 'Memproses...' : 'Suspend Server'}</span>
@@ -1011,14 +1006,14 @@ export default function ServerSettingsTab({
       )}
 
       {canDelete ? (
-        <div className="bg-red-500/5 border border-red-500/20 rounded-lg p-4 sm:p-5 space-y-4">
-          <div className="flex items-center gap-2 pb-3 border-b border-red-500/20">
-            <ShieldAlert className="w-4 h-4 text-red-500" />
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-red-600 dark:text-red-400">
-              Hapus Server
-            </h3>
+        <div className="zh-card p-4 sm:p-5 space-y-3.5 border-[var(--red)]">
+          <div className="flex items-center gap-2.5 pb-2.5 border-b-[2px] border-[rgb(var(--wpc)/0.14)]">
+            <span className="zh-qi !w-9 !h-9 bg-[var(--red)] text-white">
+              <ShieldAlert className="w-4 h-4" />
+            </span>
+            <h3 className="text-[14px] font-bold text-[var(--red)]">Hapus Server</h3>
           </div>
-          <p className="text-xs text-zinc-600 dark:text-zinc-400">
+          <p className="text-xs text-[var(--dim)]">
             Tindakan ini permanen dan akan menghapus seluruh file server serta menghentikan proses yang berjalan.
           </p>
 
@@ -1026,15 +1021,15 @@ export default function ServerSettingsTab({
             type="button"
             disabled={deleting}
             onClick={handleDelete}
-            className="h-8 px-3.5 rounded border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10 disabled:opacity-50 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+            className="zh-btn red sm"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>{deleting ? 'Menghapus...' : 'Hapus Server Ini'}</span>
           </button>
         </div>
       ) : (
-        <div className="bg-zinc-50 dark:bg-zinc-900/40 border border-zinc-200 dark:border-zinc-800 rounded-lg p-4 flex items-center gap-2.5 text-xs text-zinc-500">
-          <Lock className="w-4 h-4 shrink-0 text-zinc-400" />
+        <div className="zh-card p-4 flex items-center gap-2.5 text-xs text-[var(--dim)]">
+          <Lock className="w-4 h-4 shrink-0" />
           <span>Hanya pemilik utama server atau administrator yang dapat menghapus instance ini.</span>
         </div>
       )}

@@ -1,27 +1,28 @@
 import type { Metadata, Viewport } from 'next';
-import '@fontsource/plus-jakarta-sans/400.css';
-import '@fontsource/plus-jakarta-sans/500.css';
-import '@fontsource/plus-jakarta-sans/600.css';
-import '@fontsource/plus-jakarta-sans/700.css';
+import '@fontsource/space-grotesk/400.css';
+import '@fontsource/space-grotesk/500.css';
+import '@fontsource/space-grotesk/600.css';
+import '@fontsource/space-grotesk/700.css';
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/500.css';
 import '@fontsource/jetbrains-mono/600.css';
 import '@fontsource/jetbrains-mono/700.css';
 import AppProviders from '@/components/providers';
+import ZhaherBackdrop from '@/components/zhaher-backdrop';
 import { resolveAppOrigin } from '@/lib/env';
 import './globals.css';
 
 const appUrl = resolveAppOrigin();
 const siteTitle = 'cmnty — Node.js & Python Server Management Panel';
 const siteDescription =
-  'Panel manajemen server mandiri untuk mengelola aplikasi Node.js dan Python secara real-time di server maupun Railway.';
+  'Panel manajemen server mandiri untuk mengelola aplikasi Node.js dan Python secara real-time dengan antarmuka modern.';
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   themeColor: [
-    { media: '(prefers-color-scheme: dark)', color: '#09090B' },
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: light)', color: '#f8edd5' },
+    { media: '(prefers-color-scheme: dark)', color: '#141a36' },
   ],
 };
 
@@ -91,6 +92,8 @@ const structuredData = {
   },
 };
 
+const initThemeScript = `(function(){try{var t=localStorage.getItem('nodal_theme')||'light';var a=localStorage.getItem('cmnty_accent')||'green';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var h=document.documentElement;h.setAttribute('data-theme',d?'dark':'light');h.classList.toggle('dark',d);h.setAttribute('data-accent',a);}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: {
@@ -99,15 +102,22 @@ export default function RootLayout({
   return (
     <html
       lang="id"
-      className="dark"
+      data-theme="light"
+      data-accent="green"
       suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: initThemeScript }} />
+      </head>
       <body
-        className="font-sans antialiased bg-white text-zinc-950 dark:bg-[#09090B] dark:text-zinc-100 selection:bg-cyan-600/20 selection:text-cyan-950 dark:selection:bg-cyan-400/20 dark:selection:text-cyan-100"
+        className="font-sans antialiased bg-[var(--bg)] text-[var(--text)] min-h-dvh overflow-x-hidden selection:bg-[rgb(var(--acc)/0.28)]"
         suppressHydrationWarning
       >
         <script type="application/ld+json">{JSON.stringify(structuredData)}</script>
-        <AppProviders>{children}</AppProviders>
+        <ZhaherBackdrop />
+        <div className="relative z-[1] min-h-dvh flex flex-col">
+          <AppProviders>{children}</AppProviders>
+        </div>
       </body>
     </html>
   );

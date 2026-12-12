@@ -43,8 +43,8 @@ interface CodeEditorProps {
 const cmntyEditorTheme = EditorView.theme(
   {
     '&': {
-      backgroundColor: '#09090B',
-      color: '#f4f4f5',
+      backgroundColor: '#0b1024',
+      color: '#f2f5ff',
       fontSize: '12px',
       fontFamily: 'var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
       minHeight: '420px',
@@ -58,49 +58,49 @@ const cmntyEditorTheme = EditorView.theme(
     },
     '.cm-content': {
       padding: '12px 0',
-      caretColor: '#f4f4f5',
+      caretColor: '#f2f5ff',
     },
     '.cm-line': {
       padding: '0 14px 0 8px',
     },
     '.cm-gutters': {
-      backgroundColor: '#0C0C0F',
-      color: '#52525b',
-      borderRight: '1px solid #1f242d',
+      backgroundColor: '#101630',
+      color: '#7f8ab8',
+      borderRight: '2px solid #070a1a',
       minWidth: '42px',
       userSelect: 'none',
     },
     '.cm-activeLineGutter': {
-      backgroundColor: '#141820',
-      color: '#e4e4e7',
+      backgroundColor: '#1b2247',
+      color: '#f2f5ff',
     },
     '.cm-activeLine': {
-      backgroundColor: 'rgba(255, 255, 255, 0.03)',
+      backgroundColor: 'rgba(255, 255, 255, 0.04)',
     },
     '.cm-selectionBackground, ::selection': {
-      backgroundColor: 'rgba(56, 189, 248, 0.22) !important',
+      backgroundColor: 'rgba(108, 200, 255, 0.25) !important',
     },
     '&.cm-focused': {
       outline: 'none',
     },
     '.cm-panels': {
-      backgroundColor: '#111318',
-      color: '#e4e4e7',
-      borderTop: '1px solid #27272a',
-      borderBottom: '1px solid #27272a',
+      backgroundColor: '#151c3b',
+      color: '#f2f5ff',
+      borderTop: '2px solid #070a1a',
+      borderBottom: '2px solid #070a1a',
     },
     '.cm-textfield': {
-      backgroundColor: '#09090B',
-      color: '#f4f4f5',
-      border: '1px solid #3f3f46',
-      borderRadius: '4px',
+      backgroundColor: '#0b1024',
+      color: '#f2f5ff',
+      border: '2px solid #070a1a',
+      borderRadius: '8px',
     },
     '.cm-button': {
       backgroundImage: 'none',
-      backgroundColor: '#27272a',
-      color: '#f4f4f5',
-      border: '1px solid #3f3f46',
-      borderRadius: '4px',
+      backgroundColor: '#242c58',
+      color: '#f2f5ff',
+      border: '2px solid #070a1a',
+      borderRadius: '8px',
     },
   },
   { dark: true }
@@ -327,7 +327,7 @@ export default function CodeEditor({
       ref={hostRef}
       data-testid="code-editor"
       data-language={resolveCodeLanguage(filename).name}
-      className="w-full min-h-[420px] bg-[#09090B] text-zinc-100"
+      className="w-full min-h-[420px] bg-[#0b1024] text-slate-100"
     />
   );
 }

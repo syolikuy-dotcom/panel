@@ -29,6 +29,12 @@ import {
   showSuccessToast,
 } from '@/lib/alerts';
 import { ShimmerBlock } from './skeletons';
+import {
+  ZhIconActivity,
+  ZhIconKey,
+  ZhIconShield,
+  ZhIconTerminal,
+} from './zhaher-icons';
 import type { ApiKeyScope, ApiKeySummary, AuditLogEntry, PublicUser } from '@/lib/types';
 
 interface SecurityDataResponse {
@@ -239,68 +245,80 @@ export default function SecurityCenterView() {
   }
 
   return (
-    <div className="space-y-6 pb-12 max-w-5xl">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-zinc-200 dark:border-zinc-800">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-            Keamanan Akun &amp; PLTC Client API
-          </h1>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-            Kelola token PLTC Client API (<code className="font-mono">pltc_...</code>), validasi token sesi perangkat, dan audit riwayat akun Anda.
-          </p>
+    <div className="space-y-6 pb-12 max-w-5xl zh-rise">
+      {/* Header */}
+      <div className="zh-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="zh-qi bg-[var(--sky)]">
+            <ZhIconShield className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-xl font-bold tracking-[-0.02em] text-[var(--text)]">
+              Keamanan Akun &amp; PLTC Client API
+            </h1>
+            <p className="text-xs sm:text-[13px] text-[var(--dim)] mt-0.5 leading-relaxed">
+              Kelola token PLTC Client API (<code className="font-mono font-bold">pltc_...</code>), validasi token sesi perangkat, dan audit riwayat akun Anda.
+            </p>
+          </div>
         </div>
 
         <button
           type="button"
           onClick={openProfileModal}
-          className="h-9 px-3.5 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+          className="zh-btn sec sm whitespace-nowrap shrink-0"
         >
-          <UserCog className="w-3.5 h-3.5" />
+          <UserCog className="w-4 h-4" />
           <span>Ubah Nama / Password</span>
         </button>
       </div>
 
       {/* Security Posture Summary */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg px-4 py-3.5">
-          <div className="text-[11px] font-medium text-zinc-500">Versi Token Sesi</div>
-          <div className="text-lg font-bold font-mono tabular-nums text-zinc-900 dark:text-zinc-100 mt-0.5">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div className="zh-card p-4 min-w-0">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)]">
+            Versi Token Sesi
+          </div>
+          <div className="text-xl font-bold font-mono tabular-nums text-[var(--text)] mt-1">
             v{data?.tokenVersion ?? user.tokenVersion ?? 1}
           </div>
-          <div className="text-[11px] text-zinc-500 mt-0.5">
+          <div className="text-[11px] font-medium text-[var(--dim)] mt-1">
             HMAC-SHA256 HttpOnly · {user.role === 'admin' ? 'Administrator' : 'User Standar'}
           </div>
         </div>
 
-        <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg px-4 py-3.5">
-          <div className="text-[11px] font-medium text-zinc-500">PLTC Client API Keys</div>
-          <div className="text-lg font-bold font-mono tabular-nums text-cyan-600 dark:text-cyan-400 mt-0.5">
+        <div className="zh-card p-4 min-w-0">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)]">
+            PLTC Client API Keys
+          </div>
+          <div className="text-xl font-bold font-mono tabular-nums text-[var(--ok)] mt-1">
             {data ? data.apiKeys.length : '—'}
           </div>
-          <div className="text-[11px] text-zinc-500 mt-0.5">
-            Token <code className="font-mono">pltc_</code> ter-hash SHA-256 dengan scope granular
+          <div className="text-[11px] font-medium text-[var(--dim)] mt-1">
+            Token <code className="font-mono font-bold">pltc_</code> ter-hash SHA-256 dengan scope granular
           </div>
         </div>
 
-        <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg px-4 py-3.5">
-          <div className="text-[11px] font-medium text-zinc-500">Aktivitas Masuk Terakhir</div>
-          <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mt-1 truncate">
+        <div className="zh-card p-4 min-w-0">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)]">
+            Aktivitas Masuk Terakhir
+          </div>
+          <div className="text-sm font-bold text-[var(--text)] mt-1.5 truncate">
             {formatRel(data?.user?.lastLoginAt ?? user.lastLoginAt)}
           </div>
-          <div className="text-[11px] font-mono text-zinc-500 mt-0.5 truncate">
+          <div className="text-[11px] font-mono text-[var(--dim)] mt-1 truncate">
             {user.email}
           </div>
         </div>
       </div>
 
       {/* Session Revocation */}
-      <div className="bg-zinc-50 dark:bg-zinc-900/45 border border-zinc-200 dark:border-zinc-800 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="zh-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1 min-w-0">
-          <div className="flex items-center gap-2 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-            <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
+          <div className="flex items-center gap-2 text-sm font-bold text-[var(--text)]">
+            <ShieldCheck className="w-4 h-4 text-[var(--ok)] shrink-0" />
             <span>Kontrol Sesi Multi-Perangkat</span>
           </div>
-          <p className="text-xs text-zinc-500 max-w-2xl">
+          <p className="text-xs text-[var(--dim)] max-w-2xl leading-relaxed">
             Jika Anda merasa akun sempat terbuka di perangkat publik atau mencurigai akses tidak sah, cabut seluruh token sesi lain secara instan.
           </p>
         </div>
@@ -308,7 +326,7 @@ export default function SecurityCenterView() {
           type="button"
           disabled={revokingSessions}
           onClick={() => void handleRevokeAllSessions()}
-          className="h-9 px-3.5 rounded-md border border-red-500/35 bg-red-500/5 hover:bg-red-500/15 text-red-600 dark:text-red-400 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+          className="zh-btn sec red sm whitespace-nowrap shrink-0"
         >
           <LogOut className="w-3.5 h-3.5" />
           <span>{revokingSessions ? 'Memproses...' : 'Cabut Semua Sesi Lain'}</span>
@@ -317,51 +335,48 @@ export default function SecurityCenterView() {
 
       {/* One-time Revealed API Key */}
       {revealedKey && (
-        <div className="bg-emerald-500/10 border border-emerald-500/35 rounded-lg p-4 space-y-2.5">
+        <div className="zh-card p-4 sm:p-5 space-y-3 bg-[rgb(var(--acc)/0.16)]">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+            <span className="zh-tag acc">
               API Key Baru Siap Digunakan (Hanya Ditampilkan Sekali)
             </span>
             <button
               type="button"
               onClick={() => setRevealedKey(null)}
-              className="text-[11px] text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
+              className="zh-btn sec xs"
             >
               Tutup
             </button>
           </div>
-          <div className="flex items-center gap-2">
-            <code className="flex-1 px-3 py-2 rounded bg-white dark:bg-[#09090B] border border-emerald-500/30 font-mono text-xs text-zinc-900 dark:text-zinc-100 break-all">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <code className="flex-1 px-3.5 py-2.5 rounded-[14px] bg-[var(--card)] border-[2.5px] border-[var(--ink)] font-mono text-xs text-[var(--text)] break-all">
               {revealedKey}
             </code>
             <button
               type="button"
               onClick={() => void copyRevealedKey()}
-              className="h-9 px-3 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+              className="zh-btn sm shrink-0"
             >
-              {copiedKey ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              {copiedKey ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
               <span>{copiedKey ? 'Disalin' : 'Salin'}</span>
             </button>
           </div>
-          <p className="text-[11px] text-emerald-800/80 dark:text-emerald-300/80">
-            Gunakan di header HTTP <code className="font-mono">Authorization: Bearer &lt;PLTC_KEY&gt;</code> pada endpoint <code className="font-mono">/api/client/servers</code> atau <code className="font-mono">/api/servers/*</code>.
+          <p className="text-xs text-[var(--text)]">
+            Gunakan di header HTTP <code className="font-mono font-bold">Authorization: Bearer &lt;PLTC_KEY&gt;</code> pada endpoint <code className="font-mono font-bold">/api/client/servers</code> atau <code className="font-mono font-bold">/api/servers/*</code>.
           </p>
         </div>
       )}
 
       {/* Create API Key Form */}
-      <form
-        onSubmit={handleCreateApiKey}
-        className="bg-zinc-50 dark:bg-zinc-900/45 border border-zinc-200 dark:border-zinc-800 rounded-lg p-4 space-y-4"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-zinc-200 dark:border-zinc-800">
+      <form onSubmit={handleCreateApiKey} className="zh-card p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-dashed border-[rgb(var(--wpc)/0.16)]">
           <div className="flex items-center gap-2">
-            <KeyRound className="w-4 h-4 text-cyan-500 shrink-0" />
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-800 dark:text-zinc-200">
+            <ZhIconKey className="w-4 h-4 shrink-0" />
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text)]">
               Buat PLTC Client API Key (pltc_)
             </h2>
           </div>
-          <span className="text-[11px] font-mono text-zinc-500">
+          <span className="zh-tag card2 font-mono">
             Prefix standar: pltc_
           </span>
         </div>
@@ -375,15 +390,15 @@ export default function SecurityCenterView() {
             aria-label="Label API key"
             value={keyName}
             onChange={(e) => setKeyName(e.target.value)}
-            placeholder="Contoh: CI/CD Deploy Key atau Skrip Backup"
-            className="flex-1 h-9 px-3 rounded-md bg-white dark:bg-[#09090B] border border-zinc-300 dark:border-zinc-700 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-cyan-600"
+            placeholder="Contoh: CI/CD Deploy Key atau Monitoring Bot"
+            className="zh-inp flex-1"
           />
           <button
             type="submit"
             disabled={creatingKey || scopes.length === 0}
-            className="h-9 px-4 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 hover:opacity-90 disabled:opacity-45 text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+            className="zh-btn sm whitespace-nowrap shrink-0"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4" />
             <span>{creatingKey ? 'Membuat...' : 'Generate API Key'}</span>
           </button>
         </div>
@@ -396,19 +411,21 @@ export default function SecurityCenterView() {
                 key={sc.id}
                 type="button"
                 onClick={() => toggleScope(sc.id)}
-                className="text-left flex items-start gap-2.5 p-2.5 rounded-md bg-white dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 cursor-pointer transition-colors"
+                className={`zh-card-sm text-left flex items-start gap-2.5 p-3 cursor-pointer transition-all ${
+                  active ? 'bg-[rgb(var(--acc)/0.18)]' : 'bg-[var(--card2)] hover:bg-[var(--card)]'
+                }`}
               >
                 {active ? (
-                  <CheckSquare className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400 shrink-0 mt-0.5" />
+                  <CheckSquare className="w-4 h-4 text-[var(--ok)] shrink-0 mt-0.5" />
                 ) : (
-                  <Square className="w-3.5 h-3.5 text-zinc-400 shrink-0 mt-0.5" />
+                  <Square className="w-4 h-4 text-[var(--mute)] shrink-0 mt-0.5" />
                 )}
                 <div className="min-w-0">
-                  <div className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
+                  <div className="text-xs font-bold text-[var(--text)]">
                     {sc.label}{' '}
-                    <span className="font-mono text-[10px] text-zinc-500">({sc.id})</span>
+                    <span className="font-mono text-[10px] text-[var(--dim)]">({sc.id})</span>
                   </div>
-                  <div className="text-[11px] text-zinc-500 mt-0.5">{sc.description}</div>
+                  <div className="text-[11px] text-[var(--dim)] mt-0.5 leading-snug">{sc.description}</div>
                 </div>
               </button>
             );
@@ -417,18 +434,21 @@ export default function SecurityCenterView() {
       </form>
 
       {/* Active API Keys List */}
-      <div className="border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden bg-white dark:bg-[#0C0C0E]">
-        <div className="px-4 py-2.5 bg-zinc-50 dark:bg-zinc-900/60 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
-          <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
-            Daftar API Key Aktif
-          </span>
+      <div className="zh-card overflow-hidden">
+        <div className="px-4 sm:px-5 py-3.5 bg-[var(--card2)] border-b-[2.5px] border-[var(--ink)] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <KeyRound className="w-4 h-4 text-[var(--dim)]" />
+            <span className="text-xs font-bold uppercase tracking-wider text-[var(--text)]">
+              Daftar API Key Aktif
+            </span>
+          </div>
           <button
             type="button"
             onClick={() => void loadSecurity()}
             disabled={loading}
-            className="h-7 px-2.5 rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-[11px] font-medium text-zinc-600 dark:text-zinc-300 inline-flex items-center gap-1 cursor-pointer"
+            className="zh-btn sec xs"
           >
-            <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
           </button>
         </div>
@@ -436,33 +456,33 @@ export default function SecurityCenterView() {
         {loading && !data ? (
           <div className="p-4 space-y-3">
             {[0, 1].map((i) => (
-              <ShimmerBlock key={i} className="h-10 w-full rounded" />
+              <ShimmerBlock key={i} className="h-12 w-full rounded-[14px]" />
             ))}
           </div>
         ) : !data || data.apiKeys.length === 0 ? (
-          <div className="py-10 px-4 text-center text-xs text-zinc-500">
-            Belum ada PLTC Client API Key. Buat key <code className="font-mono">pltc_</code> di atas untuk mengakses Client API panel secara terprogram.
+          <div className="py-10 px-4 text-center text-xs font-semibold text-[var(--dim)]">
+            Belum ada PLTC Client API Key. Buat key <code className="font-mono font-bold">pltc_</code> di atas untuk mengakses Client API panel secara terprogram.
           </div>
         ) : (
-          <div className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
+          <div className="divide-y-2 divide-dashed divide-[rgb(var(--wpc)/0.14)]">
             {data.apiKeys.map((k) => (
               <div
                 key={k.id}
-                className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
-                <div className="min-w-0 space-y-0.5">
+                <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                    <span className="text-sm font-bold text-[var(--text)]">
                       {k.name}
                     </span>
-                    <span className="text-[10px] font-mono font-semibold uppercase text-cyan-600 dark:text-cyan-400">
+                    <span className="zh-tag sky font-mono">
                       {k.keyType === 'cmnty' ? 'cmnty_' : 'pltc_'}
                     </span>
-                    <code className="text-[11px] font-mono text-zinc-500">
+                    <code className="text-[11px] font-mono text-[var(--dim)]">
                       {k.prefix}••••••••
                     </code>
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-mono text-zinc-500">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-mono text-[var(--dim)]">
                     <span>Scope: {k.scopes.join(', ')}</span>
                     <span>·</span>
                     <span>Dibuat {formatRel(k.createdAt)}</span>
@@ -474,7 +494,7 @@ export default function SecurityCenterView() {
                   type="button"
                   disabled={busyKeyId === k.id}
                   onClick={() => void handleRevokeApiKey(k)}
-                  className="h-8 px-2.5 rounded border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10 text-xs font-medium inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                  className="zh-btn sec red xs whitespace-nowrap shrink-0"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Cabut</span>
@@ -486,15 +506,15 @@ export default function SecurityCenterView() {
       </div>
 
       {/* PLTC Client API Reference & Snippets */}
-      <div className="border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden bg-white dark:bg-[#0C0C0E]">
-        <div className="px-4 py-2.5 bg-zinc-50 dark:bg-zinc-900/60 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
+      <div className="zh-card overflow-hidden">
+        <div className="px-4 sm:px-5 py-3.5 bg-[var(--card2)] border-b-[2.5px] border-[var(--ink)] flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2">
-            <Terminal className="w-3.5 h-3.5 text-cyan-500" />
-            <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+            <ZhIconTerminal className="w-4 h-4 shrink-0" />
+            <span className="text-xs font-bold uppercase tracking-wider text-[var(--text)]">
               Dokumentasi &amp; Contoh PLTC Client API
             </span>
           </div>
-          <div className="flex items-center gap-1 p-0.5 rounded bg-zinc-200/70 dark:bg-zinc-800/90">
+          <div className="zh-seg">
             {(
               [
                 { id: 'curl', label: 'cURL' },
@@ -506,11 +526,7 @@ export default function SecurityCenterView() {
                 key={tab.id}
                 type="button"
                 onClick={() => setDocLang(tab.id)}
-                className={`h-6 px-2.5 rounded text-[11px] font-medium cursor-pointer transition-colors ${
-                  docLang === tab.id
-                    ? 'bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 shadow-xs'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
-                }`}
+                className={docLang === tab.id ? 'on' : ''}
               >
                 {tab.label}
               </button>
@@ -518,27 +534,24 @@ export default function SecurityCenterView() {
           </div>
         </div>
 
-        <div className="p-4 space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] font-mono text-zinc-600 dark:text-zinc-400">
-            <div className="px-2.5 py-1.5 rounded bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800/80 truncate">
-              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">GET</span> /api/client/servers
+        <div className="p-4 sm:p-5 space-y-3.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11px] font-mono">
+            <div className="zh-card-sm bg-[var(--card2)] px-3 py-2 truncate">
+              <span className="text-[var(--ok)] font-bold">GET</span> /api/client/servers
             </div>
-            <div className="px-2.5 py-1.5 rounded bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800/80 truncate">
-              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">GET</span> /api/client/servers/:id/resources
+            <div className="zh-card-sm bg-[var(--card2)] px-3 py-2 truncate">
+              <span className="text-[var(--ok)] font-bold">GET</span> /api/client/servers/:id/resources
             </div>
-            <div className="px-2.5 py-1.5 rounded bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800/80 truncate">
-              <span className="text-cyan-600 dark:text-cyan-400 font-semibold">POST</span> /api/client/servers/:id/power
+            <div className="zh-card-sm bg-[var(--card2)] px-3 py-2 truncate">
+              <span className="text-[var(--blue)] font-bold">POST</span> /api/client/servers/:id/power
             </div>
-            <div className="px-2.5 py-1.5 rounded bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800/80 truncate">
-              <span className="text-cyan-600 dark:text-cyan-400 font-semibold">POST</span> /api/client/servers/:id/command
-            </div>
-            <div className="px-2.5 py-1.5 rounded bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800/80 truncate md:col-span-2">
-              <span className="text-amber-600 dark:text-amber-400 font-semibold">GET/POST</span> /api/servers/:id/databases
+            <div className="zh-card-sm bg-[var(--card2)] px-3 py-2 truncate">
+              <span className="text-[var(--blue)] font-bold">POST</span> /api/client/servers/:id/command
             </div>
           </div>
 
           <div className="relative">
-            <pre className="p-3 pr-20 rounded-md bg-zinc-950 text-zinc-100 border border-zinc-800 font-mono text-[11px] leading-relaxed overflow-x-auto">
+            <pre className="p-4 pr-24 rounded-[16px] bg-[#0b1024] text-[#edf2ff] border-[2.5px] border-[var(--ink)] shadow-[var(--sh-s)] font-mono text-[11px] leading-relaxed overflow-x-auto">
               <code>
                 {docLang === 'curl'
                   ? `# Daftar server & status (scope: servers:read)\ncurl -sS -H "Authorization: Bearer pltc_YOUR_KEY" \\\n  "https://panel.domain.com/api/client/servers"\n\n# Kirim sinyal power: start | stop | restart | kill (scope: servers:write)\ncurl -sS -X POST -H "Authorization: Bearer pltc_YOUR_KEY" \\\n  -H "Content-Type: application/json" -d '{"signal":"restart"}' \\\n  "https://panel.domain.com/api/client/servers/SERVER_ID/power"`
@@ -563,9 +576,9 @@ export default function SecurityCenterView() {
                   setTimeout(() => setCopiedSnippet(false), 1600);
                 }
               }}
-              className="absolute top-2.5 right-2.5 h-7 px-2 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] inline-flex items-center gap-1 cursor-pointer"
+              className="zh-btn sec xs !absolute top-3 right-3"
             >
-              {copiedSnippet ? <Check className="w-3 h-3 text-emerald-400" /> : <Code2 className="w-3 h-3" />}
+              {copiedSnippet ? <Check className="w-3.5 h-3.5 text-[var(--ok)]" /> : <Code2 className="w-3.5 h-3.5" />}
               <span>{copiedSnippet ? 'Disalin' : 'Salin'}</span>
             </button>
           </div>
@@ -573,38 +586,39 @@ export default function SecurityCenterView() {
       </div>
 
       {/* Personal Security & Activity Log */}
-      <div className="border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden bg-white dark:bg-[#0C0C0E]">
-        <div className="px-4 py-2.5 bg-zinc-50 dark:bg-zinc-900/60 border-b border-zinc-200 dark:border-zinc-800">
-          <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+      <div className="zh-card overflow-hidden">
+        <div className="px-4 sm:px-5 py-3.5 bg-[var(--card2)] border-b-[2.5px] border-[var(--ink)] flex items-center gap-2">
+          <ZhIconActivity className="w-4 h-4 shrink-0" />
+          <span className="text-xs font-bold uppercase tracking-wider text-[var(--text)]">
             Riwayat Aktivitas Akun Terbaru
           </span>
         </div>
         {loading && !data ? (
-          <div className="p-4 space-y-2">
-            <ShimmerBlock className="h-8 w-full" />
-            <ShimmerBlock className="h-8 w-full" />
+          <div className="p-4 space-y-2.5">
+            <ShimmerBlock className="h-10 w-full rounded-[12px]" />
+            <ShimmerBlock className="h-10 w-full rounded-[12px]" />
           </div>
         ) : !data || data.logs.length === 0 ? (
-          <div className="py-10 px-4 text-center text-xs text-zinc-500">
+          <div className="py-10 px-4 text-center text-xs font-semibold text-[var(--dim)]">
             Belum ada catatan aktivitas untuk akun ini.
           </div>
         ) : (
-          <div className="divide-y divide-zinc-100 dark:divide-zinc-800/70 max-h-96 overflow-y-auto">
+          <div className="divide-y-2 divide-dashed divide-[rgb(var(--wpc)/0.14)] max-h-96 overflow-y-auto">
             {data.logs.map((log) => (
               <div
                 key={log.id}
-                className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs"
+                className="px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs hover:bg-[var(--card2)] transition-colors"
               >
                 <div className="min-w-0">
-                  <div className="text-zinc-800 dark:text-zinc-200 font-medium break-words">
+                  <div className="text-[var(--text)] font-bold break-words">
                     {log.detail}
                   </div>
-                  <div className="text-[11px] font-mono text-zinc-500">
+                  <div className="text-[11px] font-mono text-[var(--dim)] mt-0.5">
                     {log.action}
                     {log.serverName ? ` · ${log.serverName}` : ''} · IP {log.ip}
                   </div>
                 </div>
-                <div className="text-[11px] font-mono text-zinc-500 whitespace-nowrap shrink-0">
+                <div className="text-[11px] font-mono text-[var(--dim)] whitespace-nowrap shrink-0">
                   {formatRel(log.timestamp)}
                 </div>
               </div>

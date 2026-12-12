@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserById, listServerDatabases } from '@/lib/db';
+import { getUserById } from '@/lib/db';
 import { requireServerAccess } from '@/lib/guards';
 import { getHostInfo, getServerMetrics } from '@/lib/processes';
 
@@ -14,7 +14,6 @@ export async function GET(
   const host = getHostInfo();
   const owner = getUserById(access.server.ownerId);
   const metrics = getServerMetrics(id);
-  const databasesCount = listServerDatabases(id).length;
 
   return NextResponse.json({
     object: 'server',
@@ -38,11 +37,6 @@ export async function GET(
         ip: host.primaryIp || '127.0.0.1',
         port: access.server.port,
       },
-      feature_limits: {
-        databases: 8,
-        backups: 10,
-      },
-      databasesCount,
       permissions: access.permissions,
       metrics,
     },

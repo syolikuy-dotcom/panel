@@ -2,10 +2,11 @@
 
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Eye, EyeOff, KeyRound, Save, User, X } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, Save, X } from 'lucide-react';
 import { apiFetch, setAuthToken } from '@/lib/api';
 import { showErrorAlert, showSuccessToast } from '@/lib/alerts';
 import { wrapTransportBody } from '@/lib/transport';
+import { ZhIconUser } from './zhaher-icons';
 import type { PublicUser } from '@/lib/types';
 
 interface ProfileModalProps {
@@ -84,7 +85,7 @@ function ProfileDialogContent({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.14 }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[3px] p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="profile-modal-title"
@@ -98,12 +99,14 @@ function ProfileDialogContent({
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.97, y: 6 }}
         transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-md bg-white dark:bg-[#111114] border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden shadow-2xl"
+        className="zh-card-lg w-full max-w-md bg-[var(--card)] overflow-hidden"
       >
-        <div className="px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <User className="w-4 h-4 text-zinc-500" />
-            <h2 id="profile-modal-title" className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+        <div className="px-5 py-4 border-b-[2.5px] border-[var(--ink)] bg-[var(--card2)] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <span className="zh-qi !w-9 !h-9 !rounded-[11px] bg-[var(--sky)]">
+              <ZhIconUser className="w-4 h-4" />
+            </span>
+            <h2 id="profile-modal-title" className="text-base font-bold text-[var(--text)]">
               Pengaturan Akun
             </h2>
           </div>
@@ -112,114 +115,116 @@ function ProfileDialogContent({
             onClick={onClose}
             disabled={saving}
             aria-label="Tutup pengaturan akun"
-            className="w-8 h-8 rounded-md flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+            className="zh-ib !w-9 !h-9 !rounded-[11px]"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
-              <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2 text-xs">
-                <div className="min-w-0">
-                  <div className="text-[11px] text-zinc-500">Email Terdaftar</div>
-                  <div className="font-mono text-zinc-800 dark:text-zinc-200 truncate mt-0.5">
-                    {user.email}
-                  </div>
-                </div>
-                <span className="text-[10px] font-mono uppercase text-zinc-500 shrink-0">
-                  Role: {user.role}
-                </span>
+          <div className="zh-card-sm bg-[var(--card2)] p-3.5 flex items-center justify-between gap-2 text-xs">
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)]">
+                Email Terdaftar
               </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="profile-name"
-                  className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
-                >
-                  Nama Tampilan
-                </label>
-                <input
-                  id="profile-name"
-                  type="text"
-                  required
-                  minLength={2}
-                  maxLength={60}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full h-9 px-3 rounded-md bg-white dark:bg-[#09090B] border border-zinc-300 dark:border-zinc-800 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-cyan-600 dark:focus:border-cyan-500"
-                />
+              <div className="font-mono font-semibold text-[var(--text)] truncate mt-0.5">
+                {user.email}
               </div>
+            </div>
+            <span className={`zh-tag shrink-0 ${user.role === 'admin' ? '' : 'card2'}`}>
+              {user.role}
+            </span>
+          </div>
 
-              <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
-                    <KeyRound className="w-3.5 h-3.5 text-zinc-400" />
-                    <span>Ganti Password (Opsional)</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setShowPasswords((v) => !v)}
-                    className="text-[11px] text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    {showPasswords ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                    <span>{showPasswords ? 'Sembunyikan' : 'Tampilkan'}</span>
-                  </button>
-                </div>
+          <div className="space-y-1.5">
+            <label
+              htmlFor="profile-name"
+              className="block text-xs font-bold uppercase tracking-wider text-[var(--dim)]"
+            >
+              Nama Tampilan
+            </label>
+            <input
+              id="profile-name"
+              type="text"
+              required
+              minLength={2}
+              maxLength={60}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="zh-inp"
+            />
+          </div>
 
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="profile-cur-pw"
-                    className="block text-[11px] text-zinc-500 dark:text-zinc-400"
-                  >
-                    Password Saat Ini
-                  </label>
-                  <input
-                    id="profile-cur-pw"
-                    type={showPasswords ? 'text' : 'password'}
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    placeholder="Kosongkan jika tidak ingin mengubah password"
-                    className="w-full h-9 px-3 rounded-md bg-white dark:bg-[#09090B] border border-zinc-300 dark:border-zinc-800 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-cyan-600 dark:focus:border-cyan-500"
-                  />
-                </div>
+          <div className="pt-3 border-t-2 border-dashed border-[rgb(var(--wpc)/0.16)] space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-[var(--text)] flex items-center gap-1.5">
+                <KeyRound className="w-3.5 h-3.5 text-[var(--dim)]" />
+                <span>Ganti Password (Opsional)</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowPasswords((v) => !v)}
+                className="zh-btn sec xs"
+              >
+                {showPasswords ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                <span>{showPasswords ? 'Sembunyikan' : 'Tampilkan'}</span>
+              </button>
+            </div>
 
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="profile-new-pw"
-                    className="block text-[11px] text-zinc-500 dark:text-zinc-400"
-                  >
-                    Password Baru
-                  </label>
-                  <input
-                    id="profile-new-pw"
-                    type={showPasswords ? 'text' : 'password'}
-                    minLength={newPassword ? 6 : undefined}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Minimal 6 karakter"
-                    className="w-full h-9 px-3 rounded-md bg-white dark:bg-[#09090B] border border-zinc-300 dark:border-zinc-800 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-cyan-600 dark:focus:border-cyan-500"
-                  />
-                </div>
-              </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="profile-cur-pw"
+                className="block text-[11px] font-bold uppercase tracking-wider text-[var(--dim)]"
+              >
+                Password Saat Ini
+              </label>
+              <input
+                id="profile-cur-pw"
+                type={showPasswords ? 'text' : 'password'}
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Kosongkan jika tidak ingin mengubah password"
+                className="zh-inp"
+              />
+            </div>
 
-              <div className="pt-3 flex items-center justify-end gap-2 border-t border-zinc-200 dark:border-zinc-800">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  disabled={saving}
-                  className="h-9 px-3.5 rounded-md border border-zinc-200 dark:border-zinc-800 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="h-9 px-4 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 hover:opacity-90 disabled:opacity-50 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>{saving ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
-                </button>
-              </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="profile-new-pw"
+                className="block text-[11px] font-bold uppercase tracking-wider text-[var(--dim)]"
+              >
+                Password Baru
+              </label>
+              <input
+                id="profile-new-pw"
+                type={showPasswords ? 'text' : 'password'}
+                minLength={newPassword ? 6 : undefined}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Minimal 6 karakter"
+                className="zh-inp"
+              />
+            </div>
+          </div>
+
+          <div className="pt-3 flex items-center justify-end gap-2.5 border-t-2 border-dashed border-[rgb(var(--wpc)/0.16)]">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={saving}
+              className="zh-btn sec sm"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="zh-btn sm"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{saving ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
+            </button>
+          </div>
         </form>
       </motion.div>
     </motion.div>

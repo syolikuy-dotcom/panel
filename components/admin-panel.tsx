@@ -23,7 +23,6 @@ import {
   ShieldCheck,
   Skull,
   Square,
-  Terminal,
   Trash2,
   Unlock,
   UserPlus,
@@ -34,6 +33,16 @@ import { apiFetch, buildAuthHeaders } from '@/lib/api';
 import { wrapTransportBody } from '@/lib/transport';
 import CreateServerModal from './create-server-modal';
 import { AdminTableSkeleton, ShimmerBlock } from './skeletons';
+import {
+  ZhIconActivity,
+  ZhIconCrown,
+  ZhIconKey,
+  ZhIconOwnerBadge,
+  ZhIconServer,
+  ZhIconShield,
+  ZhIconTerminal,
+  ZhIconUsers,
+} from './zhaher-icons';
 import { connectSseStream } from '@/lib/sse';
 import { APPLICATION_API_RESOURCES } from '@/lib/permissions';
 import {
@@ -1093,21 +1102,33 @@ export default function AdminPanelTab({
   }
 
   return (
-    <div className="space-y-6 pb-12">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-zinc-800">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-            {section === 'users'
-              ? 'Kelola User'
-              : section === 'servers'
-              ? 'Kelola Server'
-              : 'Application API (plta_)'}
-          </h1>
-        </div>
+    <div className="space-y-6 pb-12 zh-rise">
+      {/* Owner Gold Header Card */}
+      <section className="zh-ow-hero">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="zh-ow-crown">
+              <ZhIconCrown className="w-6 h-6" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="text-xl sm:text-2xl font-bold tracking-[-0.02em] truncate">
+                  {section === 'users'
+                    ? 'Kelola User'
+                    : section === 'servers'
+                    ? 'Kelola Server'
+                    : 'Application API (plta_)'}
+                </h1>
+                <ZhIconOwnerBadge className="w-4 h-4 shrink-0" />
+              </div>
+              <p className="text-xs sm:text-[13px] font-medium opacity-85 truncate">
+                Konsol governance administrator untuk akun pengguna, seluruh instance node, dan kunci integrasi
+              </p>
+            </div>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <div
-            className="flex-1 sm:flex-initial flex items-center gap-1 p-1 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 overflow-x-auto"
+            className="zh-seg flex-wrap"
             role="tablist"
             aria-label="Bagian Manajemen"
           >
@@ -1115,61 +1136,69 @@ export default function AdminPanelTab({
               href="/admin/user"
               role="tab"
               aria-selected={section === 'users'}
-              className={`flex-1 sm:flex-initial justify-center h-8 px-2.5 sm:px-3 rounded text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-[12px] text-xs font-bold whitespace-nowrap transition-all ${
                 section === 'users'
-                  ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                  ? 'bg-[rgb(var(--acc))] text-[var(--me-t)] shadow-[0_2px_0_var(--ink),inset_0_0_0_2px_var(--ink)]'
+                  : 'text-[#5a4200] hover:text-[#241a00]'
               }`}
             >
-              <Users className="w-3.5 h-3.5 shrink-0" />
+              <ZhIconUsers className="w-3.5 h-3.5 shrink-0" />
               <span className="tabular-nums">User ({stats.totalUsers})</span>
             </Link>
             <Link
               href="/admin/server"
               role="tab"
               aria-selected={section === 'servers'}
-              className={`flex-1 sm:flex-initial justify-center h-8 px-2.5 sm:px-3 rounded text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-[12px] text-xs font-bold whitespace-nowrap transition-all ${
                 section === 'servers'
-                  ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                  ? 'bg-[rgb(var(--acc))] text-[var(--me-t)] shadow-[0_2px_0_var(--ink),inset_0_0_0_2px_var(--ink)]'
+                  : 'text-[#5a4200] hover:text-[#241a00]'
               }`}
             >
-              <Server className="w-3.5 h-3.5 shrink-0" />
+              <ZhIconServer className="w-3.5 h-3.5 shrink-0" />
               <span className="tabular-nums">Server ({stats.totalServers})</span>
             </Link>
             <Link
               href="/admin/api"
               role="tab"
               aria-selected={section === 'api'}
-              className={`flex-1 sm:flex-initial justify-center h-8 px-2.5 sm:px-3 rounded text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-[12px] text-xs font-bold whitespace-nowrap transition-all ${
                 section === 'api'
-                  ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                  ? 'bg-[rgb(var(--acc))] text-[var(--me-t)] shadow-[0_2px_0_var(--ink),inset_0_0_0_2px_var(--ink)]'
+                  : 'text-[#5a4200] hover:text-[#241a00]'
               }`}
             >
-              <KeyRound className="w-3.5 h-3.5 shrink-0" />
+              <ZhIconKey className="w-3.5 h-3.5 shrink-0" />
               <span className="tabular-nums">
                 API ({securityOverview?.totalApplicationApiKeys ?? appKeys.length})
               </span>
             </Link>
           </div>
         </div>
-      </div>
+      </section>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-        <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg p-3 sm:p-3.5 min-w-0">
-          <div className="text-[11px] text-zinc-500 truncate">Total Akun</div>
+      {/* Overview KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="zh-card p-3.5 sm:p-4 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)] truncate">
+              Total Akun
+            </span>
+            <span className="zh-qi !w-7 !h-7 !rounded-[9px] bg-[var(--sky)]">
+              <Users className="w-3.5 h-3.5" />
+            </span>
+          </div>
           {loading ? (
-            <div className="space-y-1.5 mt-1.5">
-              <ShimmerBlock className="h-6 w-12" />
-              <ShimmerBlock className="h-3 w-28" />
+            <div className="space-y-1.5 mt-2">
+              <ShimmerBlock className="h-6 w-12 rounded-[8px]" />
+              <ShimmerBlock className="h-3 w-28 rounded-[8px]" />
             </div>
           ) : (
             <>
-              <div className="text-lg font-bold font-mono tabular-nums mt-0.5 text-zinc-900 dark:text-zinc-100 truncate">
+              <div className="text-xl font-bold font-mono tabular-nums mt-1 text-[var(--text)] truncate">
                 {stats.totalUsers}
               </div>
-              <div className="text-[11px] text-zinc-500 mt-0.5 truncate tabular-nums">
+              <div className="text-[11px] font-medium text-[var(--dim)] mt-0.5 truncate tabular-nums">
                 {stats.adminCount} Admin · {stats.regularUserCount} User
                 {stats.suspendedUsersCount > 0 ? ` · ${stats.suspendedUsersCount} Suspend` : ''}
               </div>
@@ -1177,19 +1206,26 @@ export default function AdminPanelTab({
           )}
         </div>
 
-        <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg p-3 sm:p-3.5 min-w-0">
-          <div className="text-[11px] text-zinc-500 truncate">Total Server</div>
+        <div className="zh-card p-3.5 sm:p-4 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)] truncate">
+              Total Server
+            </span>
+            <span className="zh-qi !w-7 !h-7 !rounded-[9px] bg-[rgb(var(--acc))]">
+              <Server className="w-3.5 h-3.5" />
+            </span>
+          </div>
           {loading ? (
-            <div className="space-y-1.5 mt-1.5">
-              <ShimmerBlock className="h-6 w-12" />
-              <ShimmerBlock className="h-3 w-24" />
+            <div className="space-y-1.5 mt-2">
+              <ShimmerBlock className="h-6 w-12 rounded-[8px]" />
+              <ShimmerBlock className="h-3 w-24 rounded-[8px]" />
             </div>
           ) : (
             <>
-              <div className="text-lg font-bold font-mono tabular-nums mt-0.5 text-zinc-900 dark:text-zinc-100 truncate">
+              <div className="text-xl font-bold font-mono tabular-nums mt-1 text-[var(--text)] truncate">
                 {stats.totalServers}
               </div>
-              <div className="text-[11px] text-zinc-500 mt-0.5 truncate tabular-nums">
+              <div className="text-[11px] font-medium text-[var(--dim)] mt-0.5 truncate tabular-nums">
                 {stats.runningCount} Berjalan
                 {stats.errorCount > 0 ? ` · ${stats.errorCount} Error` : ''}
                 {stats.suspendedCount > 0 ? ` · ${stats.suspendedCount} Suspend` : ''}
@@ -1198,38 +1234,52 @@ export default function AdminPanelTab({
           )}
         </div>
 
-        <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg p-3 sm:p-3.5 min-w-0">
-          <div className="text-[11px] text-zinc-500 truncate">Alokasi Memori Aktif</div>
+        <div className="zh-card p-3.5 sm:p-4 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)] truncate">
+              Alokasi Memori
+            </span>
+            <span className="zh-qi !w-7 !h-7 !rounded-[9px] bg-[var(--yellow)]">
+              <Activity className="w-3.5 h-3.5" />
+            </span>
+          </div>
           {loading && !hostInfo ? (
-            <div className="space-y-1.5 mt-1.5">
-              <ShimmerBlock className="h-6 w-20" />
-              <ShimmerBlock className="h-3 w-28" />
+            <div className="space-y-1.5 mt-2">
+              <ShimmerBlock className="h-6 w-20 rounded-[8px]" />
+              <ShimmerBlock className="h-3 w-28 rounded-[8px]" />
             </div>
           ) : (
             <>
-              <div className="text-lg font-bold font-mono tabular-nums mt-0.5 text-zinc-900 dark:text-zinc-100 truncate">
+              <div className="text-xl font-bold font-mono tabular-nums mt-1 text-[var(--text)] truncate">
                 {hostInfo ? `${hostInfo.allocatedMemoryMb} MB` : '—'}
               </div>
-              <div className="text-[11px] text-zinc-500 mt-0.5 truncate tabular-nums">
+              <div className="text-[11px] font-medium text-[var(--dim)] mt-0.5 truncate tabular-nums">
                 {hostInfo ? `Tersedia ${hostInfo.availableMemoryMb} MB` : '—'}
               </div>
             </>
           )}
         </div>
 
-        <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg p-3 sm:p-3.5 min-w-0">
-          <div className="text-[11px] text-zinc-500 truncate">Alokasi CPU Aktif</div>
+        <div className="zh-card p-3.5 sm:p-4 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)] truncate">
+              Alokasi CPU
+            </span>
+            <span className="zh-qi !w-7 !h-7 !rounded-[9px] bg-[var(--pink)]">
+              <Activity className="w-3.5 h-3.5" />
+            </span>
+          </div>
           {loading && !hostInfo ? (
-            <div className="space-y-1.5 mt-1.5">
-              <ShimmerBlock className="h-6 w-16" />
-              <ShimmerBlock className="h-3 w-24" />
+            <div className="space-y-1.5 mt-2">
+              <ShimmerBlock className="h-6 w-16 rounded-[8px]" />
+              <ShimmerBlock className="h-3 w-24 rounded-[8px]" />
             </div>
           ) : (
             <>
-              <div className="text-lg font-bold font-mono tabular-nums mt-0.5 text-zinc-900 dark:text-zinc-100 truncate">
+              <div className="text-xl font-bold font-mono tabular-nums mt-1 text-[var(--text)] truncate">
                 {hostInfo ? `${hostInfo.allocatedCpuPercent}%` : '—'}
               </div>
-              <div className="text-[11px] text-zinc-500 mt-0.5 truncate tabular-nums">
+              <div className="text-[11px] font-medium text-[var(--dim)] mt-0.5 truncate tabular-nums">
                 {hostInfo ? `Tersedia ${hostInfo.availableCpuPercent}%` : '—'}
               </div>
             </>
@@ -1239,31 +1289,26 @@ export default function AdminPanelTab({
 
       {section === 'users' ? (
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1 min-w-0">
-              <div className="relative w-full sm:flex-1 sm:min-w-[200px] sm:max-w-sm">
-                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0">
+              <div className="zh-search w-full sm:flex-1 sm:min-w-[200px] sm:max-w-sm">
+                <Search className="w-4 h-4 text-[var(--dim)] shrink-0" />
                 <input
                   type="search"
                   aria-label="Cari user"
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
                   placeholder="Cari nama atau email user..."
-                  className="w-full h-9 pl-8 pr-3 rounded bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-500"
                 />
               </div>
 
-              <div className="w-full sm:w-auto flex items-center gap-1 p-1 bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded">
+              <div className="zh-seg w-full sm:w-auto">
                 {(['all', 'admin', 'user'] as const).map((r) => (
                   <button
                     key={r}
                     type="button"
                     onClick={() => setRoleFilter(r)}
-                    className={`flex-1 sm:flex-initial h-7 px-2.5 text-xs font-medium rounded transition-colors cursor-pointer text-center whitespace-nowrap ${
-                      roleFilter === r
-                        ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
-                        : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
-                    }`}
+                    className={`flex-1 sm:flex-initial ${roleFilter === r ? 'on' : ''}`}
                   >
                     {r === 'all' ? 'Semua' : r === 'admin' ? 'Admin' : 'User'}
                   </button>
@@ -1276,7 +1321,7 @@ export default function AdminPanelTab({
                 type="button"
                 disabled={filteredUsers.length === 0}
                 onClick={handleExportUsersCsv}
-                className="h-9 px-3 rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="zh-btn sec sm whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Ekspor CSV</span>
@@ -1284,7 +1329,7 @@ export default function AdminPanelTab({
               <button
                 type="button"
                 onClick={openCreateUserModal}
-                className="flex-1 sm:flex-initial h-9 px-3.5 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:opacity-90 text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="zh-btn sm flex-1 sm:flex-initial whitespace-nowrap"
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 <span>Tambah User</span>
@@ -1292,16 +1337,16 @@ export default function AdminPanelTab({
             </div>
           </div>
 
-          <div className="border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden bg-white dark:bg-[#0C0C0E]">
+          <div className="zh-card overflow-hidden">
             {loading ? (
               <AdminTableSkeleton section="users" />
             ) : filteredUsers.length === 0 ? (
-              <div className="p-10 text-center text-xs text-zinc-500">
+              <div className="p-10 text-center text-xs font-semibold text-[var(--dim)]">
                 Tidak ada user yang cocok dengan filter.
               </div>
             ) : (
               <>
-                <div className="md:hidden divide-y divide-zinc-100 dark:divide-zinc-800/70">
+                <div className="md:hidden divide-y-2 divide-dashed divide-[rgb(var(--wpc)/0.14)]">
                   {filteredUsers.map((u) => {
                     const isSelf = u.id === currentUser.id;
                     const userBusy = busyUserId === u.id;
@@ -1311,43 +1356,37 @@ export default function AdminPanelTab({
                       stats.adminCount
                     );
                     return (
-                      <div key={u.id} className="p-3.5 space-y-3">
+                      <div key={u.id} className="p-4 space-y-3">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <div className="font-semibold text-xs text-zinc-900 dark:text-zinc-100 flex flex-wrap items-center gap-1.5 min-w-0">
+                            <div className="font-bold text-sm text-[var(--text)] flex flex-wrap items-center gap-1.5 min-w-0">
                               <span className="truncate">{u.name}</span>
                               {isSelf && (
-                                <span className="text-[10px] font-mono text-cyan-600 dark:text-cyan-400 shrink-0">
-                                  · Anda
-                                </span>
+                                <span className="zh-tag sky">Anda</span>
                               )}
                               {u.suspended && (
-                                <span className="text-[10px] font-mono font-semibold uppercase text-red-600 dark:text-red-400 shrink-0">
-                                  · SUSPENDED
-                                </span>
+                                <span className="zh-tag red">SUSPENDED</span>
                               )}
                             </div>
-                            <div className="text-[11px] font-mono text-zinc-500 truncate mt-0.5">
+                            <div className="text-[11px] font-mono text-[var(--dim)] truncate mt-0.5">
                               {u.email}
                             </div>
                             {u.suspended && u.suspendedReason && (
-                              <div className="text-[11px] text-red-600 dark:text-red-400 truncate mt-0.5">
+                              <div className="text-[11px] font-semibold text-[var(--red)] truncate mt-0.5">
                                 {u.suspendedReason}
                               </div>
                             )}
                           </div>
                           <span
-                            className={`text-[10px] font-mono font-semibold uppercase shrink-0 ${
-                              u.role === 'admin'
-                                ? 'text-amber-600 dark:text-amber-400'
-                                : 'text-zinc-500 dark:text-zinc-400'
+                            className={`zh-tag shrink-0 ${
+                              u.role === 'admin' ? '' : 'card2'
                             }`}
                           >
                             {u.role}
                           </span>
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800/70 text-[11px] text-zinc-500">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t-2 border-dashed border-[rgb(var(--wpc)/0.14)] text-[11px] text-[var(--dim)]">
                           <div className="font-mono tabular-nums">
                             {u.serverCount} server · v{u.tokenVersion ?? 1} · {formatDate(u.createdAt)}
                           </div>
@@ -1364,13 +1403,9 @@ export default function AdminPanelTab({
                                   : 'Suspend akun'
                               }
                               aria-label={u.suspended ? `Aktifkan ${u.name}` : `Suspend ${u.name}`}
-                              className={`h-7 px-2 rounded border text-xs inline-flex items-center gap-1 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
-                                u.suspended
-                                  ? 'border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10'
-                                  : 'border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10'
-                              }`}
+                              className={`zh-btn xs ${u.suspended ? '' : 'yellow'}`}
                             >
-                              {u.suspended ? <ShieldCheck className="w-3 h-3" /> : <Ban className="w-3 h-3" />}
+                              {u.suspended ? <ShieldCheck className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
                               <span>{u.suspended ? 'Aktifkan' : 'Suspend'}</span>
                             </button>
                             <button
@@ -1379,17 +1414,17 @@ export default function AdminPanelTab({
                               onClick={() => void handleRevokeUserSessions(u)}
                               title="Cabut semua sesi aktif"
                               aria-label={`Cabut sesi ${u.name}`}
-                              className="w-7 h-7 rounded border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 inline-flex items-center justify-center cursor-pointer disabled:opacity-40"
+                              className="zh-ib !w-8 !h-8 !rounded-[10px]"
                             >
-                              <LogOut className="w-3 h-3" />
+                              <LogOut className="w-3.5 h-3.5" />
                             </button>
                             <button
                               type="button"
                               onClick={() => openEditUser(u)}
                               aria-label={`Edit ${u.name}`}
-                              className="h-7 px-2.5 rounded border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 text-xs inline-flex items-center gap-1 cursor-pointer"
+                              className="zh-btn sec xs"
                             >
-                              <Pencil className="w-3 h-3" />
+                              <Pencil className="w-3.5 h-3.5" />
                               <span>Edit</span>
                             </button>
                             <button
@@ -1398,9 +1433,9 @@ export default function AdminPanelTab({
                               onClick={() => handleDeleteUser(u)}
                               title={deleteBlockReason || 'Hapus user beserta server miliknya'}
                               aria-label={`Hapus ${u.name}`}
-                              className="h-7 px-2.5 rounded border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10 disabled:opacity-35 disabled:cursor-not-allowed text-xs inline-flex items-center gap-1 cursor-pointer"
+                              className="zh-btn sec red xs"
                             >
-                              <Trash2 className="w-3 h-3" />
+                              <Trash2 className="w-3.5 h-3.5" />
                               <span>Hapus</span>
                             </button>
                           </div>
@@ -1413,15 +1448,15 @@ export default function AdminPanelTab({
                 <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 text-[11px] uppercase tracking-wider text-zinc-500">
-                        <th className="py-2.5 px-4 font-semibold">User</th>
-                        <th className="py-2.5 px-4 font-semibold">Role &amp; Status</th>
-                        <th className="py-2.5 px-4 font-semibold">Server</th>
-                        <th className="py-2.5 px-4 font-semibold">Terdaftar</th>
-                        <th className="py-2.5 px-4 font-semibold text-right">Aksi</th>
+                      <tr className="border-b-[2px] border-[var(--ink)] bg-[var(--card2)] text-[11px] uppercase tracking-wider text-[var(--dim)]">
+                        <th className="py-3 px-4 font-bold">User</th>
+                        <th className="py-3 px-4 font-bold">Role &amp; Status</th>
+                        <th className="py-3 px-4 font-bold">Server</th>
+                        <th className="py-3 px-4 font-bold">Terdaftar</th>
+                        <th className="py-3 px-4 font-bold text-right">Aksi</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
+                    <tbody className="divide-y-2 divide-dashed divide-[rgb(var(--wpc)/0.14)]">
                       {filteredUsers.map((u) => {
                         const isSelf = u.id === currentUser.id;
                         const userBusy = busyUserId === u.id;
@@ -1433,20 +1468,16 @@ export default function AdminPanelTab({
                         return (
                           <tr
                             key={u.id}
-                            className="hover:bg-zinc-50/80 dark:hover:bg-zinc-900/40 transition-colors"
+                            className="hover:bg-[var(--card2)] transition-colors"
                           >
                             <td className="py-3 px-4">
-                              <div className="font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+                              <div className="font-bold text-sm text-[var(--text)] flex items-center gap-1.5">
                                 <span>{u.name}</span>
-                                {isSelf && (
-                                  <span className="text-[10px] font-mono text-cyan-600 dark:text-cyan-400">
-                                    · Anda
-                                  </span>
-                                )}
+                                {isSelf && <span className="zh-tag sky">Anda</span>}
                               </div>
-                              <div className="text-[11px] font-mono text-zinc-500">{u.email}</div>
+                              <div className="text-[11px] font-mono text-[var(--dim)]">{u.email}</div>
                               {u.suspended && u.suspendedReason && (
-                                <div className="text-[11px] text-red-600 dark:text-red-400 truncate max-w-xs mt-0.5">
+                                <div className="text-[11px] font-semibold text-[var(--red)] truncate max-w-xs mt-0.5">
                                   {u.suspendedReason}
                                 </div>
                               )}
@@ -1454,33 +1485,29 @@ export default function AdminPanelTab({
                             <td className="py-3 px-4 whitespace-nowrap">
                               <div className="flex items-center gap-1.5">
                                 <span
-                                  className={`text-[11px] font-mono font-semibold uppercase ${
-                                    u.role === 'admin'
-                                      ? 'text-amber-600 dark:text-amber-400'
-                                      : 'text-zinc-500 dark:text-zinc-400'
+                                  className={`zh-tag ${
+                                    u.role === 'admin' ? '' : 'card2'
                                   }`}
                                 >
                                   {u.role}
                                 </span>
                                 {u.suspended ? (
-                                  <span className="text-[10px] font-mono font-semibold uppercase text-red-600 dark:text-red-400">
-                                    · SUSPENDED
-                                  </span>
+                                  <span className="zh-tag red">SUSPENDED</span>
                                 ) : (
-                                  <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
-                                    · v{u.tokenVersion ?? 1}
+                                  <span className="zh-tag acc font-mono">
+                                    v{u.tokenVersion ?? 1}
                                   </span>
                                 )}
                               </div>
                             </td>
-                            <td className="py-3 px-4 font-mono tabular-nums text-zinc-700 dark:text-zinc-300">
+                            <td className="py-3 px-4 font-mono font-bold tabular-nums text-[var(--text)]">
                               {u.serverCount}
                             </td>
-                            <td className="py-3 px-4 text-zinc-500 whitespace-nowrap">
+                            <td className="py-3 px-4 text-[var(--dim)] font-medium whitespace-nowrap">
                               {formatDate(u.createdAt)}
                             </td>
                             <td className="py-3 px-4">
-                              <div className="flex items-center justify-end gap-1">
+                              <div className="flex items-center justify-end gap-1.5">
                                 <button
                                   type="button"
                                   disabled={isSelf || userBusy}
@@ -1493,13 +1520,9 @@ export default function AdminPanelTab({
                                       : 'Suspend akun'
                                   }
                                   aria-label={u.suspended ? `Aktifkan ${u.name}` : `Suspend ${u.name}`}
-                                  className={`h-7 px-2 rounded border inline-flex items-center gap-1 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
-                                    u.suspended
-                                      ? 'border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10'
-                                      : 'border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10'
-                                  }`}
+                                  className={`zh-btn xs ${u.suspended ? '' : 'yellow'}`}
                                 >
-                                  {u.suspended ? <ShieldCheck className="w-3 h-3" /> : <Ban className="w-3 h-3" />}
+                                  {u.suspended ? <ShieldCheck className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
                                   <span>{u.suspended ? 'Aktifkan' : 'Suspend'}</span>
                                 </button>
                                 <button
@@ -1508,18 +1531,18 @@ export default function AdminPanelTab({
                                   onClick={() => void handleRevokeUserSessions(u)}
                                   title="Cabut seluruh sesi aktif user"
                                   aria-label={`Cabut sesi ${u.name}`}
-                                  className="w-7 h-7 rounded border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 inline-flex items-center justify-center cursor-pointer disabled:opacity-40"
+                                  className="zh-ib !w-8 !h-8 !rounded-[10px]"
                                 >
-                                  <LogOut className="w-3 h-3" />
+                                  <LogOut className="w-3.5 h-3.5" />
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => openEditUser(u)}
                                   title="Edit user"
                                   aria-label={`Edit ${u.name}`}
-                                  className="h-7 px-2.5 rounded border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 inline-flex items-center gap-1 cursor-pointer"
+                                  className="zh-btn sec xs"
                                 >
-                                  <Pencil className="w-3 h-3" />
+                                  <Pencil className="w-3.5 h-3.5" />
                                   <span>Edit</span>
                                 </button>
                                 <button
@@ -1528,9 +1551,9 @@ export default function AdminPanelTab({
                                   onClick={() => handleDeleteUser(u)}
                                   title={deleteBlockReason || 'Hapus user beserta server miliknya'}
                                   aria-label={`Hapus ${u.name}`}
-                                  className="h-7 px-2.5 rounded border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10 disabled:opacity-35 disabled:cursor-not-allowed inline-flex items-center gap-1 cursor-pointer"
+                                  className="zh-btn sec red xs"
                                 >
-                                  <Trash2 className="w-3 h-3" />
+                                  <Trash2 className="w-3.5 h-3.5" />
                                   <span>Hapus</span>
                                 </button>
                               </div>
@@ -1547,21 +1570,20 @@ export default function AdminPanelTab({
         </div>
       ) : section === 'servers' ? (
         <div className="space-y-4">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1 min-w-0">
-              <div className="relative w-full sm:flex-1 sm:max-w-sm">
-                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0">
+              <div className="zh-search w-full sm:flex-1 sm:max-w-sm">
+                <Search className="w-4 h-4 text-[var(--dim)] shrink-0" />
                 <input
                   type="search"
                   aria-label="Cari semua server"
                   value={serverSearch}
                   onChange={(e) => setServerSearch(e.target.value)}
                   placeholder="Cari server, pemilik, atau port..."
-                  className="w-full h-9 pl-8 pr-3 rounded bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-500"
                 />
               </div>
 
-              <div className="w-full sm:w-auto flex flex-wrap items-center gap-1 p-1 bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded">
+              <div className="zh-seg w-full sm:w-auto flex-wrap">
                 {(
                   [
                     { id: 'all', label: 'Semua' },
@@ -1576,11 +1598,7 @@ export default function AdminPanelTab({
                     key={st.id}
                     type="button"
                     onClick={() => setStatusFilter(st.id)}
-                    className={`flex-1 sm:flex-initial h-7 px-2.5 text-xs font-medium rounded transition-colors cursor-pointer text-center whitespace-nowrap ${
-                      statusFilter === st.id
-                        ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
-                        : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
-                    }`}
+                    className={`flex-1 sm:flex-initial ${statusFilter === st.id ? 'on' : ''}`}
                   >
                     {st.label}
                   </button>
@@ -1594,9 +1612,9 @@ export default function AdminPanelTab({
                 disabled={stoppedServers.length === 0 || bulkActionBusy !== null}
                 onClick={() => void handleBulkPower('start')}
                 title="Jalankan semua server yang berhenti"
-                className="h-9 px-2.5 rounded border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 disabled:opacity-40 text-xs font-medium inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                className="zh-btn sm whitespace-nowrap"
               >
-                <Play className="w-3 h-3" />
+                <Play className="w-3.5 h-3.5" />
                 <span>{bulkActionBusy === 'start' ? 'Starting...' : `Start All (${stoppedServers.length})`}</span>
               </button>
 
@@ -1605,9 +1623,9 @@ export default function AdminPanelTab({
                 disabled={runningServers.length === 0 || bulkActionBusy !== null}
                 onClick={() => void handleBulkPower('stop')}
                 title="Hentikan semua server yang aktif"
-                className="h-9 px-2.5 rounded border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 text-xs font-medium inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                className="zh-btn sec sm whitespace-nowrap"
               >
-                <Square className="w-3 h-3" />
+                <Square className="w-3.5 h-3.5" />
                 <span>{bulkActionBusy === 'stop' ? 'Stopping...' : `Stop All (${runningServers.length})`}</span>
               </button>
 
@@ -1615,7 +1633,7 @@ export default function AdminPanelTab({
                 type="button"
                 disabled={filteredServers.length === 0}
                 onClick={handleExportServersCsv}
-                className="h-9 px-2.5 rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 text-xs font-medium inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                className="zh-btn sec sm whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">CSV</span>
@@ -1624,7 +1642,7 @@ export default function AdminPanelTab({
               <button
                 type="button"
                 onClick={() => setCreateServerOpen(true)}
-                className="h-9 px-3.5 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:opacity-90 text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="zh-btn sm whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Buat Server</span>
@@ -1632,16 +1650,16 @@ export default function AdminPanelTab({
             </div>
           </div>
 
-          <div className="border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden bg-white dark:bg-[#0C0C0E]">
+          <div className="zh-card overflow-hidden">
             {loading ? (
               <AdminTableSkeleton section="servers" />
             ) : filteredServers.length === 0 ? (
-              <div className="p-10 text-center text-xs text-zinc-500">
+              <div className="p-10 text-center text-xs font-semibold text-[var(--dim)]">
                 Tidak ada server yang ditemukan.
               </div>
             ) : (
               <>
-                <div className="md:hidden divide-y divide-zinc-100 dark:divide-zinc-800/70">
+                <div className="md:hidden divide-y-2 divide-dashed divide-[rgb(var(--wpc)/0.14)]">
                   {filteredServers.map((srv) => {
                     const isSuspended = Boolean(srv.suspended);
                     const isRunning = srv.metrics.status === 'running';
@@ -1650,37 +1668,35 @@ export default function AdminPanelTab({
                     const serverHref = `/server/${encodeURIComponent(srv.id)}`;
 
                     return (
-                      <div key={srv.id} className="p-3.5 space-y-3">
+                      <div key={srv.id} className="p-4 space-y-3">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <Link
                               href={serverHref}
                               onClick={() => onOpenServer(srv.id)}
-                              className="font-semibold text-xs text-zinc-900 dark:text-zinc-100 hover:underline text-left cursor-pointer truncate block max-w-full"
+                              className="font-bold text-sm text-[var(--text)] hover:underline text-left cursor-pointer truncate block max-w-full"
                             >
                               {srv.name}
                             </Link>
-                            <div className="text-[11px] font-mono text-zinc-500 truncate mt-0.5">
+                            <div className="text-[11px] font-mono text-[var(--dim)] truncate mt-0.5">
                               {srv.runtime} · :{srv.port} · {srv.startupCommand}
                             </div>
                             {isSuspended && srv.suspendedReason && (
-                              <div className="text-[11px] text-red-600 dark:text-red-400 truncate mt-0.5">
+                              <div className="text-[11px] font-semibold text-[var(--red)] truncate mt-0.5">
                                 {srv.suspendedReason}
                               </div>
                             )}
                           </div>
                           <div className="flex flex-col items-end gap-1 shrink-0">
                             <span
-                              className={`text-[10px] font-mono font-semibold uppercase ${
-                                isSuspended
-                                  ? 'text-red-600 dark:text-red-400'
+                              className={`zh-tag ${
+                                isSuspended || srv.metrics.status === 'error'
+                                  ? 'red'
                                   : isRunning
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : srv.metrics.status === 'error'
-                                  ? 'text-red-600 dark:text-red-400'
+                                  ? 'acc'
                                   : isBusy
-                                  ? 'text-amber-600 dark:text-amber-400'
-                                  : 'text-zinc-500 dark:text-zinc-400'
+                                  ? ''
+                                  : 'card2'
                               }`}
                             >
                               {isSuspended ? 'SUSPENDED' : srv.metrics.status}
@@ -1691,7 +1707,7 @@ export default function AdminPanelTab({
                                 disabled={rowBusy}
                                 onClick={() => void handleClearAbuseStrikes(srv)}
                                 title="Reset strike pelanggaran anti-abuse"
-                                className="text-[10px] font-mono text-amber-600 dark:text-amber-400 hover:underline cursor-pointer disabled:opacity-40"
+                                className="zh-tag font-mono cursor-pointer disabled:opacity-40"
                               >
                                 {srv.abuseStrikes}/3 strike · Reset
                               </button>
@@ -1699,20 +1715,20 @@ export default function AdminPanelTab({
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2 text-[11px] bg-zinc-50 dark:bg-zinc-900/50 border border-zinc-200/80 dark:border-zinc-800/80 rounded p-2">
+                        <div className="zh-card-sm bg-[var(--card2)] grid grid-cols-2 gap-2.5 text-[11px] p-2.5">
                           <div className="min-w-0">
-                            <div className="text-zinc-500">Pemilik</div>
-                            <div className="font-medium text-zinc-800 dark:text-zinc-200 truncate">
+                            <div className="text-[var(--dim)] font-bold uppercase text-[10px]">Pemilik</div>
+                            <div className="font-bold text-[var(--text)] truncate mt-0.5">
                               {srv.ownerName}
                             </div>
-                            <div className="font-mono text-zinc-500 truncate">{srv.ownerEmail}</div>
+                            <div className="font-mono text-[var(--dim)] truncate">{srv.ownerEmail}</div>
                           </div>
-                          <div className="min-w-0 font-mono text-zinc-600 dark:text-zinc-400 tabular-nums">
-                            <div className="font-sans text-zinc-500">Resource</div>
-                            <div className="truncate">
+                          <div className="min-w-0 font-mono text-[var(--text)] tabular-nums">
+                            <div className="font-sans text-[var(--dim)] font-bold uppercase text-[10px]">Resource</div>
+                            <div className="truncate font-semibold mt-0.5">
                               {(Number.isFinite(srv.metrics.memoryMb) ? srv.metrics.memoryMb : 0).toFixed(0)} / {srv.memoryLimitMb} MB
                             </div>
-                            <div className="truncate">
+                            <div className="truncate text-[var(--dim)]">
                               CPU {(Number.isFinite(srv.metrics.cpuPercent) ? srv.metrics.cpuPercent : 0).toFixed(1)}% / {srv.cpuLimitPercent}%
                             </div>
                           </div>
@@ -1724,9 +1740,9 @@ export default function AdminPanelTab({
                               type="button"
                               disabled={rowBusy}
                               onClick={() => void handleUnsuspendServer(srv)}
-                              className="h-7 px-2.5 rounded border border-emerald-500/35 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 disabled:opacity-40 text-xs inline-flex items-center gap-1 cursor-pointer"
+                              className="zh-btn xs"
                             >
-                              <ShieldCheck className="w-3 h-3" />
+                              <ShieldCheck className="w-3.5 h-3.5" />
                               <span>Cabut Suspend</span>
                             </button>
                           ) : !isRunning && !isBusy ? (
@@ -1736,9 +1752,9 @@ export default function AdminPanelTab({
                               onClick={() => handlePowerAction(srv.id, 'start')}
                               title="Start server"
                               aria-label={`Start ${srv.name}`}
-                              className="h-7 px-2.5 rounded border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 disabled:opacity-40 text-xs inline-flex items-center gap-1 cursor-pointer"
+                              className="zh-btn xs"
                             >
-                              <Play className="w-3 h-3" />
+                              <Play className="w-3.5 h-3.5" />
                               <span>Start</span>
                             </button>
                           ) : (
@@ -1749,9 +1765,9 @@ export default function AdminPanelTab({
                                 onClick={() => handlePowerAction(srv.id, 'restart')}
                                 title="Restart server"
                                 aria-label={`Restart ${srv.name}`}
-                                className="w-7 h-7 rounded border border-cyan-500/30 text-cyan-600 dark:text-cyan-400 hover:bg-cyan-500/10 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                                className="zh-ib !w-8 !h-8 !rounded-[10px] !bg-[var(--yellow)] !text-[#241a00]"
                               >
-                                <RotateCw className="w-3 h-3" />
+                                <RotateCw className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 type="button"
@@ -1759,9 +1775,9 @@ export default function AdminPanelTab({
                                 onClick={() => handlePowerAction(srv.id, 'stop')}
                                 title="Stop server"
                                 aria-label={`Stop ${srv.name}`}
-                                className="h-7 px-2.5 rounded border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 text-xs inline-flex items-center gap-1 cursor-pointer"
+                                className="zh-btn sec xs"
                               >
-                                <Square className="w-3 h-3" />
+                                <Square className="w-3.5 h-3.5" />
                                 <span>Stop</span>
                               </button>
                               <button
@@ -1770,9 +1786,9 @@ export default function AdminPanelTab({
                                 onClick={() => handlePowerAction(srv.id, 'kill')}
                                 title="Kill paksa"
                                 aria-label={`Kill ${srv.name}`}
-                                className="w-7 h-7 rounded border border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                                className="zh-ib !w-8 !h-8 !rounded-[10px] !bg-[var(--red)] !text-white"
                               >
-                                <Skull className="w-3 h-3" />
+                                <Skull className="w-3.5 h-3.5" />
                               </button>
                             </>
                           )}
@@ -1786,9 +1802,9 @@ export default function AdminPanelTab({
                               }}
                               title="Suspend server"
                               aria-label={`Suspend ${srv.name}`}
-                              className="w-7 h-7 rounded border border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                              className="zh-ib !w-8 !h-8 !rounded-[10px]"
                             >
-                              <Ban className="w-3 h-3" />
+                              <Ban className="w-3.5 h-3.5" />
                             </button>
                           )}
                           <button
@@ -1800,14 +1816,14 @@ export default function AdminPanelTab({
                             }}
                             title="Pindah pemilik"
                             aria-label={`Pindah pemilik ${srv.name}`}
-                            className="w-7 h-7 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                            className="zh-ib !w-8 !h-8 !rounded-[10px]"
                           >
-                            <ArrowRightLeft className="w-3 h-3" />
+                            <ArrowRightLeft className="w-3.5 h-3.5" />
                           </button>
                           <Link
                             href={serverHref}
                             onClick={() => onOpenServer(srv.id)}
-                            className="h-7 px-2.5 rounded border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 text-xs font-medium inline-flex items-center"
+                            className="zh-btn sec xs"
                           >
                             Kelola
                           </Link>
@@ -1817,9 +1833,9 @@ export default function AdminPanelTab({
                             onClick={() => handleDeleteServer(srv)}
                             title="Hapus server"
                             aria-label={`Hapus ${srv.name}`}
-                            className="w-7 h-7 rounded border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                            className="zh-ib !w-8 !h-8 !rounded-[10px] text-[var(--red)]"
                           >
-                            <Trash2 className="w-3 h-3" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>
@@ -1830,15 +1846,15 @@ export default function AdminPanelTab({
                 <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 text-[11px] uppercase tracking-wider text-zinc-500">
-                        <th className="py-2.5 px-4 font-semibold">Server</th>
-                        <th className="py-2.5 px-4 font-semibold">Pemilik</th>
-                        <th className="py-2.5 px-4 font-semibold">Resource</th>
-                        <th className="py-2.5 px-4 font-semibold">Status</th>
-                        <th className="py-2.5 px-4 font-semibold text-right">Aksi</th>
+                      <tr className="border-b-[2px] border-[var(--ink)] bg-[var(--card2)] text-[11px] uppercase tracking-wider text-[var(--dim)]">
+                        <th className="py-3 px-4 font-bold">Server</th>
+                        <th className="py-3 px-4 font-bold">Pemilik</th>
+                        <th className="py-3 px-4 font-bold">Resource</th>
+                        <th className="py-3 px-4 font-bold">Status</th>
+                        <th className="py-3 px-4 font-bold text-right">Aksi</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
+                    <tbody className="divide-y-2 divide-dashed divide-[rgb(var(--wpc)/0.14)]">
                       {filteredServers.map((srv) => {
                         const isSuspended = Boolean(srv.suspended);
                         const isRunning = srv.metrics.status === 'running';
@@ -1849,54 +1865,52 @@ export default function AdminPanelTab({
                         return (
                           <tr
                             key={srv.id}
-                            className="hover:bg-zinc-50/80 dark:hover:bg-zinc-900/40 transition-colors"
+                            className="hover:bg-[var(--card2)] transition-colors"
                           >
                             <td className="py-3 px-4">
                               <Link
                                 href={serverHref}
                                 onClick={() => onOpenServer(srv.id)}
-                                className="font-semibold text-zinc-900 dark:text-zinc-100 hover:underline text-left cursor-pointer"
+                                className="font-bold text-sm text-[var(--text)] hover:underline text-left cursor-pointer"
                               >
                                 {srv.name}
                               </Link>
-                              <div className="text-[11px] font-mono text-zinc-500 max-w-[240px] lg:max-w-sm truncate">
+                              <div className="text-[11px] font-mono text-[var(--dim)] max-w-[240px] lg:max-w-sm truncate">
                                 {srv.runtime} · :{srv.port} · {srv.startupCommand}
                               </div>
                               {isSuspended && srv.suspendedReason && (
-                                <div className="text-[11px] text-red-600 dark:text-red-400 truncate max-w-xs mt-0.5">
+                                <div className="text-[11px] font-semibold text-[var(--red)] truncate max-w-xs mt-0.5">
                                   {srv.suspendedReason}
                                 </div>
                               )}
                             </td>
                             <td className="py-3 px-4">
-                              <div className="font-medium text-zinc-800 dark:text-zinc-200">
+                              <div className="font-bold text-[var(--text)]">
                                 {srv.ownerName}
                               </div>
-                              <div className="text-[11px] font-mono text-zinc-500">
+                              <div className="text-[11px] font-mono text-[var(--dim)]">
                                 {srv.ownerEmail}
                               </div>
                             </td>
-                            <td className="py-3 px-4 font-mono text-[11px] text-zinc-600 dark:text-zinc-400 whitespace-nowrap tabular-nums">
-                              <div>
+                            <td className="py-3 px-4 font-mono text-[11px] text-[var(--text)] whitespace-nowrap tabular-nums">
+                              <div className="font-semibold">
                                 {(Number.isFinite(srv.metrics.memoryMb) ? srv.metrics.memoryMb : 0).toFixed(0)} / {srv.memoryLimitMb} MB
                               </div>
-                              <div>
+                              <div className="text-[var(--dim)]">
                                 CPU {(Number.isFinite(srv.metrics.cpuPercent) ? srv.metrics.cpuPercent : 0).toFixed(1)}% / {srv.cpuLimitPercent}%
                               </div>
                             </td>
                             <td className="py-3 px-4">
                               <div className="space-y-1">
                                 <span
-                                  className={`text-[11px] font-mono font-semibold uppercase block ${
-                                    isSuspended
-                                      ? 'text-red-600 dark:text-red-400'
+                                  className={`zh-tag ${
+                                    isSuspended || srv.metrics.status === 'error'
+                                      ? 'red'
                                       : isRunning
-                                      ? 'text-emerald-600 dark:text-emerald-400'
-                                      : srv.metrics.status === 'error'
-                                      ? 'text-red-600 dark:text-red-400'
+                                      ? 'acc'
                                       : isBusy
-                                      ? 'text-amber-600 dark:text-amber-400'
-                                      : 'text-zinc-500 dark:text-zinc-400'
+                                      ? ''
+                                      : 'card2'
                                   }`}
                                 >
                                   {isSuspended ? 'SUSPENDED' : srv.metrics.status}
@@ -1907,7 +1921,7 @@ export default function AdminPanelTab({
                                     disabled={rowBusy}
                                     onClick={() => void handleClearAbuseStrikes(srv)}
                                     title="Reset strike pelanggaran anti-abuse"
-                                    className="text-[10px] font-mono text-amber-600 dark:text-amber-400 hover:underline cursor-pointer disabled:opacity-40 block"
+                                    className="text-[10px] font-mono font-bold text-[var(--red)] hover:underline cursor-pointer disabled:opacity-40 block"
                                   >
                                     {srv.abuseStrikes}/3 strike · Reset
                                   </button>
@@ -1915,16 +1929,16 @@ export default function AdminPanelTab({
                               </div>
                             </td>
                             <td className="py-3 px-4">
-                              <div className="flex items-center justify-end gap-1">
+                              <div className="flex items-center justify-end gap-1.5">
                                 {isSuspended ? (
                                   <button
                                     type="button"
                                     disabled={rowBusy}
                                     onClick={() => void handleUnsuspendServer(srv)}
                                     title="Cabut suspend server"
-                                    className="h-7 px-2 rounded border border-emerald-500/35 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 disabled:opacity-40 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                                    className="zh-btn xs whitespace-nowrap"
                                   >
-                                    <ShieldCheck className="w-3 h-3" />
+                                    <ShieldCheck className="w-3.5 h-3.5" />
                                     <span>Unsuspend</span>
                                   </button>
                                 ) : !isRunning && !isBusy ? (
@@ -1934,9 +1948,9 @@ export default function AdminPanelTab({
                                     onClick={() => handlePowerAction(srv.id, 'start')}
                                     title="Start server"
                                     aria-label={`Start ${srv.name}`}
-                                    className="w-7 h-7 rounded border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                                    className="zh-ib !w-8 !h-8 !rounded-[10px] !bg-[rgb(var(--acc))] !text-[var(--me-t)]"
                                   >
-                                    <Play className="w-3 h-3" />
+                                    <Play className="w-3.5 h-3.5" />
                                   </button>
                                 ) : (
                                   <>
@@ -1946,9 +1960,9 @@ export default function AdminPanelTab({
                                       onClick={() => handlePowerAction(srv.id, 'restart')}
                                       title="Restart server"
                                       aria-label={`Restart ${srv.name}`}
-                                      className="w-7 h-7 rounded border border-cyan-500/30 text-cyan-600 dark:text-cyan-400 hover:bg-cyan-500/10 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                                      className="zh-ib !w-8 !h-8 !rounded-[10px] !bg-[var(--yellow)] !text-[#241a00]"
                                     >
-                                      <RotateCw className="w-3 h-3" />
+                                      <RotateCw className="w-3.5 h-3.5" />
                                     </button>
                                     <button
                                       type="button"
@@ -1956,9 +1970,9 @@ export default function AdminPanelTab({
                                       onClick={() => handlePowerAction(srv.id, 'stop')}
                                       title="Stop server"
                                       aria-label={`Stop ${srv.name}`}
-                                      className="w-7 h-7 rounded border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                                      className="zh-ib !w-8 !h-8 !rounded-[10px]"
                                     >
-                                      <Square className="w-3 h-3" />
+                                      <Square className="w-3.5 h-3.5" />
                                     </button>
                                     <button
                                       type="button"
@@ -1966,9 +1980,9 @@ export default function AdminPanelTab({
                                       onClick={() => handlePowerAction(srv.id, 'kill')}
                                       title="Kill paksa"
                                       aria-label={`Kill ${srv.name}`}
-                                      className="w-7 h-7 rounded border border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                                      className="zh-ib !w-8 !h-8 !rounded-[10px] !bg-[var(--red)] !text-white"
                                     >
-                                      <Skull className="w-3 h-3" />
+                                      <Skull className="w-3.5 h-3.5" />
                                     </button>
                                   </>
                                 )}
@@ -1982,9 +1996,9 @@ export default function AdminPanelTab({
                                     }}
                                     title="Suspend server"
                                     aria-label={`Suspend ${srv.name}`}
-                                    className="w-7 h-7 rounded border border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                                    className="zh-ib !w-8 !h-8 !rounded-[10px]"
                                   >
-                                    <Ban className="w-3 h-3" />
+                                    <Ban className="w-3.5 h-3.5" />
                                   </button>
                                 )}
                                 <button
@@ -1996,14 +2010,14 @@ export default function AdminPanelTab({
                                   }}
                                   title="Pindah pemilik"
                                   aria-label={`Pindah pemilik ${srv.name}`}
-                                  className="w-7 h-7 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                                  className="zh-ib !w-8 !h-8 !rounded-[10px]"
                                 >
-                                  <ArrowRightLeft className="w-3 h-3" />
+                                  <ArrowRightLeft className="w-3.5 h-3.5" />
                                 </button>
                                 <Link
                                   href={serverHref}
                                   onClick={() => onOpenServer(srv.id)}
-                                  className="h-7 px-2.5 rounded border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 font-medium inline-flex items-center"
+                                  className="zh-btn sec xs"
                                 >
                                   Kelola
                                 </Link>
@@ -2013,9 +2027,9 @@ export default function AdminPanelTab({
                                   onClick={() => handleDeleteServer(srv)}
                                   title="Hapus server"
                                   aria-label={`Hapus ${srv.name}`}
-                                  className="w-7 h-7 rounded border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                                  className="zh-ib !w-8 !h-8 !rounded-[10px] text-[var(--red)]"
                                 >
-                                  <Trash2 className="w-3 h-3" />
+                                  <Trash2 className="w-3.5 h-3.5" />
                                 </button>
                               </div>
                             </td>
@@ -2033,21 +2047,21 @@ export default function AdminPanelTab({
         /* Application API (plta_) Admin Management */
         <div className="space-y-4">
           {revealedAppKey && (
-            <div className="bg-emerald-500/10 border border-emerald-500/35 rounded-lg p-4 space-y-2.5">
+            <div className="zh-card p-4 sm:p-5 space-y-3 bg-[rgb(var(--acc)/0.16)]">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                <span className="zh-tag acc">
                   Application API Key (plta_) Baru Dibuat — Hanya Ditampilkan Sekali
                 </span>
                 <button
                   type="button"
                   onClick={() => setRevealedAppKey(null)}
-                  className="text-[11px] text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
+                  className="zh-btn sec xs"
                 >
                   Tutup
                 </button>
               </div>
-              <div className="flex items-center gap-2">
-                <code className="flex-1 px-3 py-2 rounded bg-white dark:bg-[#09090B] border border-emerald-500/30 font-mono text-xs text-zinc-900 dark:text-zinc-100 break-all">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <code className="flex-1 px-3.5 py-2.5 rounded-[14px] bg-[var(--card)] border-[2.5px] border-[var(--ink)] font-mono text-xs text-[var(--text)] break-all">
                   {revealedAppKey}
                 </code>
                 <button
@@ -2059,32 +2073,29 @@ export default function AdminPanelTab({
                       void showSuccessToast('Token plta_ disalin');
                     }
                   }}
-                  className="h-9 px-3 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                  className="zh-btn sm shrink-0"
                 >
-                  {copiedAppKey ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedAppKey ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                   <span>{copiedAppKey ? 'Disalin' : 'Salin'}</span>
                 </button>
               </div>
-              <p className="text-[11px] text-emerald-800/80 dark:text-emerald-300/80">
-                Gunakan token ini khusus untuk endpoint administratif <code className="font-mono">/api/application/*</code>. Token ini tidak berlaku untuk user non-admin.
+              <p className="text-xs text-[var(--text)]">
+                Gunakan token ini khusus untuk endpoint administratif <code className="font-mono font-bold">/api/application/*</code>. Token ini tidak berlaku untuk user non-admin.
               </p>
             </div>
           )}
 
           {/* Create PLTA Key Form */}
-          <form
-            onSubmit={handleCreateAppKey}
-            className="bg-zinc-50 dark:bg-zinc-900/45 border border-zinc-200 dark:border-zinc-800 rounded-lg p-4 space-y-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-zinc-200 dark:border-zinc-800">
+          <form onSubmit={handleCreateAppKey} className="zh-card p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-dashed border-[rgb(var(--wpc)/0.16)]">
               <div className="flex items-center gap-2">
-                <KeyRound className="w-4 h-4 text-amber-500 shrink-0" />
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-800 dark:text-zinc-200">
+                <ZhIconKey className="w-4 h-4 shrink-0" />
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text)]">
                   Buat Application API Key (plta_ — Khusus Admin)
                 </h2>
               </div>
-              <span className="text-[11px] font-mono text-zinc-500">
-                Prefix: plta_ · Matriks izin per resource
+              <span className="zh-tag font-mono">
+                Prefix: plta_
               </span>
             </div>
 
@@ -2098,36 +2109,36 @@ export default function AdminPanelTab({
                 value={appKeyMemo}
                 onChange={(e) => setAppKeyMemo(e.target.value)}
                 placeholder="Deskripsi/memo, misal: WHMCS Billing Provisioner"
-                className="flex-1 h-9 px-3 rounded-md bg-white dark:bg-[#09090B] border border-zinc-300 dark:border-zinc-700 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-cyan-600"
+                className="zh-inp flex-1"
               />
               <button
                 type="submit"
                 disabled={creatingAppKey}
-                className="h-9 px-4 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 hover:opacity-90 disabled:opacity-45 text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                className="zh-btn sm whitespace-nowrap shrink-0"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-4 h-4" />
                 <span>{creatingAppKey ? 'Membuat...' : 'Generate Key plta_'}</span>
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {APPLICATION_API_RESOURCES.map((resItem) => {
                 const currentLevel = appKeyPerms[resItem.id as ApplicationApiResource];
                 return (
                   <div
                     key={resItem.id}
-                    className="p-3 rounded-md bg-white dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                    className="zh-card-sm bg-[var(--card2)] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                   >
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                      <div className="text-xs font-bold text-[var(--text)]">
                         {resItem.label}
                       </div>
-                      <div className="text-[11px] text-zinc-500 leading-snug mt-0.5">
+                      <div className="text-[11px] text-[var(--dim)] leading-snug mt-0.5">
                         {resItem.description}
                       </div>
                     </div>
                     <div
-                      className="flex items-center gap-1 p-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shrink-0"
+                      className="zh-seg shrink-0"
                       role="group"
                       aria-label={`Izin ${resItem.label}`}
                     >
@@ -2138,14 +2149,8 @@ export default function AdminPanelTab({
                           onClick={() =>
                             setAppKeyPerms((prev) => ({ ...prev, [resItem.id]: lvl }))
                           }
-                          className={`h-7 px-2.5 rounded text-[11px] font-mono uppercase cursor-pointer transition-colors ${
-                            currentLevel === lvl
-                              ? lvl === 'write'
-                                ? 'bg-amber-600 text-white font-semibold'
-                                : lvl === 'read'
-                                ? 'bg-cyan-600 text-white font-semibold'
-                                : 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
-                              : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
+                          className={`font-mono uppercase !text-[11px] !px-2.5 !min-h-[30px] ${
+                            currentLevel === lvl ? 'on' : ''
                           }`}
                         >
                           {lvl === 'none' ? 'None' : lvl === 'read' ? 'Read' : 'Write'}
@@ -2159,51 +2164,54 @@ export default function AdminPanelTab({
           </form>
 
           {/* Active PLTA Keys List */}
-          <div className="border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden bg-white dark:bg-[#0C0C0E]">
-            <div className="px-4 py-2.5 bg-zinc-50 dark:bg-zinc-900/60 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
-                Application API Keys Aktif ({appKeys.length})
-              </span>
+          <div className="zh-card overflow-hidden">
+            <div className="px-4 sm:px-5 py-3.5 bg-[var(--card2)] border-b-[2.5px] border-[var(--ink)] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <KeyRound className="w-4 h-4 text-[var(--dim)]" />
+                <span className="text-xs font-bold uppercase tracking-wider text-[var(--text)]">
+                  Application API Keys Aktif ({appKeys.length})
+                </span>
+              </div>
               <button
                 type="button"
                 disabled={loadingAppKeys}
                 onClick={() => void loadApplicationApiKeys(false)}
-                className="h-7 px-2.5 rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-[11px] font-medium text-zinc-600 dark:text-zinc-300 inline-flex items-center gap-1 cursor-pointer"
+                className="zh-btn sec xs"
               >
-                <RefreshCw className={`w-3 h-3 ${loadingAppKeys ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingAppKeys ? 'animate-spin' : ''}`} />
                 <span>Refresh</span>
               </button>
             </div>
 
             {loadingAppKeys && appKeys.length === 0 ? (
               <div className="p-4 space-y-2.5">
-                <ShimmerBlock className="h-10 w-full rounded" />
-                <ShimmerBlock className="h-10 w-full rounded" />
+                <ShimmerBlock className="h-12 w-full rounded-[12px]" />
+                <ShimmerBlock className="h-12 w-full rounded-[12px]" />
               </div>
             ) : appKeys.length === 0 ? (
-              <div className="py-10 px-4 text-center text-xs text-zinc-500">
-                Belum ada Application API Key (<code className="font-mono">plta_</code>). Buat key di atas untuk otomasi billing atau orchestrator eksternal.
+              <div className="py-10 px-4 text-center text-xs font-semibold text-[var(--dim)]">
+                Belum ada Application API Key (<code className="font-mono font-bold">plta_</code>). Buat key di atas untuk otomasi billing atau orchestrator eksternal.
               </div>
             ) : (
-              <div className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
+              <div className="divide-y-2 divide-dashed divide-[rgb(var(--wpc)/0.14)]">
                 {appKeys.map((k) => (
                   <div
                     key={k.id}
-                    className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                    className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                        <span className="text-sm font-bold text-[var(--text)]">
                           {k.memo}
                         </span>
-                        <span className="text-[10px] font-mono font-semibold uppercase text-amber-600 dark:text-amber-400">
+                        <span className="zh-tag font-mono">
                           plta_
                         </span>
-                        <code className="text-[11px] font-mono text-zinc-500">
+                        <code className="text-[11px] font-mono text-[var(--dim)]">
                           {k.prefix}••••••••
                         </code>
                       </div>
-                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-mono text-zinc-500">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-mono text-[var(--dim)]">
                         <span>
                           users:{k.permissions.users} · servers:{k.permissions.servers} · nodes:{k.permissions.nodes} · allocations:{k.permissions.allocations}
                         </span>
@@ -2218,7 +2226,7 @@ export default function AdminPanelTab({
                       type="button"
                       disabled={busyAppKeyId === k.id}
                       onClick={() => void handleRevokeAppKey(k)}
-                      className="h-8 px-2.5 rounded border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10 text-xs font-medium inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-45"
+                      className="zh-btn sec red xs whitespace-nowrap shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Cabut</span>
@@ -2230,32 +2238,32 @@ export default function AdminPanelTab({
           </div>
 
           {/* PLTA Endpoint Reference */}
-          <div className="border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden bg-white dark:bg-[#0C0C0E]">
-            <div className="px-4 py-2.5 bg-zinc-50 dark:bg-zinc-900/60 border-b border-zinc-200 dark:border-zinc-800 flex items-center gap-2">
-              <Terminal className="w-3.5 h-3.5 text-amber-500" />
-              <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+          <div className="zh-card overflow-hidden">
+            <div className="px-4 sm:px-5 py-3.5 bg-[var(--card2)] border-b-[2.5px] border-[var(--ink)] flex items-center gap-2">
+              <ZhIconTerminal className="w-4 h-4 shrink-0" />
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--text)]">
                 Referensi Endpoint PLTA Application API (Khusus Admin)
               </span>
             </div>
-            <div className="p-4 space-y-3">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] font-mono text-zinc-600 dark:text-zinc-400">
-                <div className="px-2.5 py-1.5 rounded bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800/80 truncate">
-                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">GET/POST</span> /api/application/users
+            <div className="p-4 sm:p-5 space-y-3.5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11px] font-mono">
+                <div className="zh-card-sm bg-[var(--card2)] px-3 py-2 truncate">
+                  <span className="text-[var(--ok)] font-bold">GET/POST</span> /api/application/users
                 </div>
-                <div className="px-2.5 py-1.5 rounded bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800/80 truncate">
-                  <span className="text-amber-600 dark:text-amber-400 font-semibold">PATCH/DEL</span> /api/application/users/:id
+                <div className="zh-card-sm bg-[var(--card2)] px-3 py-2 truncate">
+                  <span className="text-[var(--blue)] font-bold">PATCH/DEL</span> /api/application/users/:id
                 </div>
-                <div className="px-2.5 py-1.5 rounded bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800/80 truncate">
-                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">GET/POST</span> /api/application/servers
+                <div className="zh-card-sm bg-[var(--card2)] px-3 py-2 truncate">
+                  <span className="text-[var(--ok)] font-bold">GET/POST</span> /api/application/servers
                 </div>
-                <div className="px-2.5 py-1.5 rounded bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800/80 truncate">
-                  <span className="text-amber-600 dark:text-amber-400 font-semibold">PATCH/DEL</span> /api/application/servers/:id
+                <div className="zh-card-sm bg-[var(--card2)] px-3 py-2 truncate">
+                  <span className="text-[var(--blue)] font-bold">PATCH/DEL</span> /api/application/servers/:id
                 </div>
-                <div className="px-2.5 py-1.5 rounded bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800/80 truncate md:col-span-2">
-                  <span className="text-cyan-600 dark:text-cyan-400 font-semibold">GET</span> /api/application/nodes (spesifikasi node &amp; alokasi port aktif)
+                <div className="zh-card-sm bg-[var(--card2)] px-3 py-2 truncate md:col-span-2">
+                  <span className="text-[var(--ok)] font-bold">GET</span> /api/application/nodes (spesifikasi node &amp; alokasi port aktif)
                 </div>
               </div>
-              <pre className="p-3 rounded-md bg-zinc-950 text-zinc-100 border border-zinc-800 font-mono text-[11px] leading-relaxed overflow-x-auto">
+              <pre className="p-4 rounded-[16px] bg-[#0b1024] text-[#edf2ff] border-[2.5px] border-[var(--ink)] shadow-[var(--sh-s)] font-mono text-[11px] leading-relaxed overflow-x-auto">
                 <code>{`# Suspend / Unsuspend server via PLTA Application API\ncurl -sS -X PATCH -H "Authorization: Bearer plta_YOUR_ADMIN_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"action":"suspend","reason":"Overdue invoice"}' \\\n  "https://panel.domain.com/api/application/servers/SERVER_ID"`}</code>
               </pre>
             </div>
@@ -2264,15 +2272,17 @@ export default function AdminPanelTab({
       )}
 
       {/* Global Security & Audit Overview */}
-      <section className="space-y-4 pt-2 border-t border-zinc-200 dark:border-zinc-800">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
+      <section className="space-y-4 pt-3 border-t-2 border-dashed border-[rgb(var(--wpc)/0.16)]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="zh-qi !w-9 !h-9 !rounded-[11px] bg-[var(--sky)]">
+              <ZhIconShield className="w-4 h-4" />
+            </span>
             <div>
-              <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              <h2 className="text-sm sm:text-base font-bold text-[var(--text)]">
                 Keamanan Sistem &amp; Jejak Audit Global
               </h2>
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-xs text-[var(--dim)]">
                 Proteksi brute-force rate-limit, kunci API aktif, dan audit aksi seluruh node panel.
               </p>
             </div>
@@ -2282,56 +2292,58 @@ export default function AdminPanelTab({
             type="button"
             disabled={loadingSecurity}
             onClick={() => void loadSecurityOverview(false)}
-            className="h-8 px-3 rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+            className="zh-btn sec sm"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingSecurity ? 'animate-spin' : ''}`} />
             <span>Segarkan Audit</span>
           </button>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-          <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg p-3 sm:p-3.5 min-w-0">
-            <div className="text-[11px] text-zinc-500 flex items-center gap-1.5">
-              <Activity className="w-3 h-3 text-zinc-400" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="zh-card p-3.5 sm:p-4 min-w-0">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)] flex items-center gap-1.5">
+              <Activity className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate">Entri Rate-Limit</span>
             </div>
-            <div className="text-lg font-bold font-mono tabular-nums mt-0.5 text-zinc-900 dark:text-zinc-100">
+            <div className="text-xl font-bold font-mono tabular-nums mt-1 text-[var(--text)]">
               {securityOverview ? securityOverview.rateLimits.activeEntries : '—'}
             </div>
-            <div className="text-[11px] text-zinc-500 truncate">Bucket pelacakan aktif</div>
+            <div className="text-[11px] text-[var(--dim)] truncate">Bucket pelacakan aktif</div>
           </div>
 
-          <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg p-3 sm:p-3.5 min-w-0">
-            <div className="text-[11px] text-zinc-500 flex items-center gap-1.5">
-              <ShieldAlert className="w-3 h-3 text-amber-500" />
+          <div className="zh-card p-3.5 sm:p-4 min-w-0">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)] flex items-center gap-1.5">
+              <ShieldAlert className="w-3.5 h-3.5 text-[var(--red)] shrink-0" />
               <span className="truncate">Blokir Sementara</span>
             </div>
-            <div className="text-lg font-bold font-mono tabular-nums mt-0.5 text-zinc-900 dark:text-zinc-100">
+            <div className="text-xl font-bold font-mono tabular-nums mt-1 text-[var(--text)]">
               {securityOverview ? securityOverview.rateLimits.activeBlocks : '—'}
             </div>
-            <div className="text-[11px] text-zinc-500 truncate">IP/Akun terkunci sementara</div>
+            <div className="text-[11px] text-[var(--dim)] truncate">IP/Akun terkunci sementara</div>
           </div>
 
-          <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg p-3 sm:p-3.5 min-w-0">
-            <div className="text-[11px] text-zinc-500 truncate">Percobaan Diblokir</div>
-            <div className="text-lg font-bold font-mono tabular-nums mt-0.5 text-zinc-900 dark:text-zinc-100">
+          <div className="zh-card p-3.5 sm:p-4 min-w-0">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)] truncate">
+              Percobaan Diblokir
+            </div>
+            <div className="text-xl font-bold font-mono tabular-nums mt-1 text-[var(--text)]">
               {securityOverview ? securityOverview.rateLimits.totalBlockedAttempts : '—'}
             </div>
-            <div className="text-[11px] text-zinc-500 truncate">Total hit HTTP 429</div>
+            <div className="text-[11px] text-[var(--dim)] truncate">Total hit HTTP 429</div>
           </div>
 
-          <div className="bg-zinc-50 dark:bg-zinc-900/55 border border-zinc-200 dark:border-zinc-800 rounded-lg p-3 sm:p-3.5 min-w-0">
-            <div className="text-[11px] text-zinc-500 flex items-center gap-1.5">
-              <KeyRound className="w-3 h-3 text-cyan-500" />
+          <div className="zh-card p-3.5 sm:p-4 min-w-0">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)] flex items-center gap-1.5">
+              <KeyRound className="w-3.5 h-3.5 text-[var(--ok)] shrink-0" />
               <span className="truncate">Kunci API Aktif</span>
             </div>
-            <div className="text-lg font-bold font-mono tabular-nums mt-0.5 text-zinc-900 dark:text-zinc-100">
+            <div className="text-xl font-bold font-mono tabular-nums mt-1 text-[var(--text)]">
               {securityOverview
                 ? securityOverview.totalApiKeys +
                   (securityOverview.totalApplicationApiKeys ?? appKeys.length)
                 : '—'}
             </div>
-            <div className="text-[11px] text-zinc-500 truncate font-mono tabular-nums">
+            <div className="text-[11px] text-[var(--dim)] truncate font-mono tabular-nums">
               {securityOverview
                 ? `${securityOverview.totalApiKeys} PLTC · ${
                     securityOverview.totalApplicationApiKeys ?? appKeys.length
@@ -2343,71 +2355,79 @@ export default function AdminPanelTab({
 
         {/* Proteksi Host & Anti-Abuse Overview */}
         {securityOverview?.abuseGuard && (
-          <div className="border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/45 rounded-lg overflow-hidden">
-            <div className="px-3.5 py-2.5 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
+          <div className="zh-card overflow-hidden">
+            <div className="px-4 sm:px-5 py-3.5 bg-[var(--card2)] border-b-[2.5px] border-[var(--ink)] flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--text)]">
+                <ShieldCheck className="w-4 h-4 text-[var(--ok)] shrink-0" />
                 <span>Proteksi Host VPS &amp; Anti-Abuse Sandbox</span>
               </div>
-              <span className="text-[11px] font-mono tabular-nums text-zinc-600 dark:text-zinc-400">
+              <span className="zh-tag card2 font-mono tabular-nums">
                 {securityOverview.abuseGuard.blockedViolationsTotal} pelanggaran diblokir
               </span>
             </div>
-            <div className="px-3.5 py-2.5 grid grid-cols-2 lg:grid-cols-4 gap-2 text-[11px] border-b border-zinc-200/70 dark:border-zinc-800/70">
+            <div className="px-4 sm:px-5 py-3 grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs border-b-2 border-dashed border-[rgb(var(--wpc)/0.14)]">
               <div className="min-w-0">
-                <div className="text-zinc-500 truncate">Batas Proses / Server</div>
-                <div className="font-mono font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)] truncate">
+                  Batas Proses / Server
+                </div>
+                <div className="font-mono font-bold text-[var(--text)] tabular-nums mt-0.5">
                   Max {securityOverview.abuseGuard.limits.maxProcessesPerServer} PID
                 </div>
               </div>
               <div className="min-w-0">
-                <div className="text-zinc-500 truncate">Kuota Disk Workspace</div>
-                <div className="font-mono font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)] truncate">
+                  Kuota Disk Workspace
+                </div>
+                <div className="font-mono font-bold text-[var(--text)] tabular-nums mt-0.5">
                   {securityOverview.abuseGuard.limits.maxServerDiskMb} MiB
                 </div>
               </div>
               <div className="min-w-0">
-                <div className="text-zinc-500 truncate">Rate Outbound L4</div>
-                <div className="font-mono font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)] truncate">
+                  Rate Outbound L4
+                </div>
+                <div className="font-mono font-bold text-[var(--text)] tabular-nums mt-0.5">
                   {securityOverview.abuseGuard.limits.maxOutboundUdpPps} UDP/s ·{' '}
                   {securityOverview.abuseGuard.limits.maxOutboundTcpCps} TCP/s
                 </div>
               </div>
               <div className="min-w-0">
-                <div className="text-zinc-500 truncate">Batas Egress &amp; CPU</div>
-                <div className="font-mono font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)] truncate">
+                  Batas Egress &amp; CPU
+                </div>
+                <div className="font-mono font-bold text-[var(--text)] tabular-nums mt-0.5">
                   {securityOverview.abuseGuard.limits.maxOutboundTxMbps} MiB/s · CPU Throttle
                 </div>
               </div>
             </div>
             {securityOverview.abuseGuard.recentIncidents.length > 0 ? (
-              <div className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70 max-h-44 overflow-y-auto">
+              <div className="divide-y-2 divide-dashed divide-[rgb(var(--wpc)/0.14)] max-h-48 overflow-y-auto">
                 {securityOverview.abuseGuard.recentIncidents.slice(0, 8).map((inc, idx) => (
                   <div
                     key={`${inc.serverId}-${inc.timestamp}-${idx}`}
-                    className="px-3.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs"
+                    className="px-4 sm:px-5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs"
                   >
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className="font-mono text-[11px] font-semibold uppercase text-red-600 dark:text-red-400">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="zh-tag red font-mono">
                           {inc.category}
                         </span>
                         <Link
                           href={`/server/${encodeURIComponent(inc.serverId)}`}
                           onClick={() => onOpenServer(inc.serverId)}
-                          className="font-medium text-zinc-900 dark:text-zinc-100 hover:text-cyan-600 dark:hover:text-cyan-400 hover:underline truncate"
+                          className="font-bold text-[var(--text)] hover:underline truncate"
                         >
                           {inc.serverName}
                         </Link>
                         {inc.autoSuspended && (
-                          <span className="font-mono text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-                            · Auto-Suspended
+                          <span className="zh-tag font-mono">
+                            Auto-Suspended
                           </span>
                         )}
                       </div>
-                      <div className="text-[11px] text-zinc-500 truncate">{inc.detail}</div>
+                      <div className="text-[11px] text-[var(--dim)] truncate mt-0.5">{inc.detail}</div>
                     </div>
-                    <span className="text-[11px] font-mono text-zinc-400 whitespace-nowrap tabular-nums shrink-0">
+                    <span className="text-[11px] font-mono text-[var(--dim)] whitespace-nowrap tabular-nums shrink-0">
                       {new Date(inc.timestamp).toLocaleString('id-ID', {
                         dateStyle: 'short',
                         timeStyle: 'medium',
@@ -2417,7 +2437,7 @@ export default function AdminPanelTab({
                 ))}
               </div>
             ) : (
-              <div className="px-3.5 py-2.5 text-[11px] text-zinc-500">
+              <div className="px-4 sm:px-5 py-3 text-xs font-medium text-[var(--dim)]">
                 Belum ada insiden DDoS, crypto-miner, fork bomb, atau abuse CPU/network yang tercatat pada sesi host saat ini.
               </div>
             )}
@@ -2426,31 +2446,31 @@ export default function AdminPanelTab({
 
         {/* Active Rate-Limit Blocks Panel */}
         {securityOverview?.activeBlocks && securityOverview.activeBlocks.length > 0 && (
-          <div className="border border-amber-500/30 bg-amber-500/5 rounded-lg overflow-hidden">
-            <div className="px-3.5 py-2.5 border-b border-amber-500/20 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
-                <ShieldAlert className="w-4 h-4 text-amber-500" />
+          <div className="zh-card overflow-hidden">
+            <div className="px-4 sm:px-5 py-3 bg-[#fff0c2] dark:bg-[#3d3418] border-b-[2.5px] border-[var(--ink)] flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#3d2c00] dark:text-[#ffe9a8]">
+                <ShieldAlert className="w-4 h-4 shrink-0" />
                 <span>Blokir Rate-Limit Aktif ({securityOverview.activeBlocks.length})</span>
               </div>
               <button
                 type="button"
                 disabled={clearingRateLimits}
                 onClick={() => void handleClearAllRateLimits()}
-                className="h-7 px-2.5 rounded border border-amber-500/40 bg-white dark:bg-zinc-900 hover:bg-amber-500/10 text-[11px] font-medium text-amber-700 dark:text-amber-300 inline-flex items-center gap-1 cursor-pointer disabled:opacity-45"
+                className="zh-btn sec xs"
               >
-                <Unlock className="w-3 h-3" />
+                <Unlock className="w-3.5 h-3.5" />
                 <span>{clearingRateLimits ? 'Membersihkan...' : 'Bersihkan Semua'}</span>
               </button>
             </div>
-            <div className="divide-y divide-amber-500/15">
+            <div className="divide-y-2 divide-dashed divide-[rgb(var(--wpc)/0.14)]">
               {securityOverview.activeBlocks.map((blk) => (
                 <div
                   key={blk.key}
-                  className="px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+                  className="px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
                 >
-                  <div className="min-w-0 font-mono text-[11px] text-zinc-800 dark:text-zinc-200 truncate">
+                  <div className="min-w-0 font-mono text-[11px] text-[var(--text)] truncate">
                     {blk.key}{' '}
-                    <span className="text-zinc-500">
+                    <span className="text-[var(--dim)]">
                       · {blk.attempts} percobaan · sisa {blk.remainingSeconds}s
                     </span>
                   </div>
@@ -2458,9 +2478,9 @@ export default function AdminPanelTab({
                     type="button"
                     disabled={unblockingKey === blk.key}
                     onClick={() => void handleUnblockRateLimit(blk.key)}
-                    className="h-7 px-2.5 rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 shrink-0"
+                    className="zh-btn sec xs shrink-0"
                   >
-                    <Unlock className="w-3 h-3" />
+                    <Unlock className="w-3.5 h-3.5" />
                     <span>Buka Blokir</span>
                   </button>
                 </div>
@@ -2469,21 +2489,20 @@ export default function AdminPanelTab({
           </div>
         )}
 
-        <div className="border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden bg-white dark:bg-[#0C0C0E]">
-          <div className="px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-900/60 border-b border-zinc-200 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="relative flex-1 sm:max-w-xs min-w-0">
-              <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <div className="zh-card overflow-hidden">
+          <div className="px-4 sm:px-5 py-3.5 bg-[var(--card2)] border-b-[2.5px] border-[var(--ink)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="zh-search flex-1 lg:max-w-xs min-w-0">
+              <Search className="w-4 h-4 text-[var(--dim)] shrink-0" />
               <input
                 type="search"
                 aria-label="Cari audit sistem"
                 value={auditSearch}
                 onChange={(e) => setAuditSearch(e.target.value)}
                 placeholder="Cari aktor, IP, atau aksi..."
-                className="w-full h-8 pl-8 pr-3 rounded bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-xs focus:outline-none focus:border-zinc-500"
               />
             </div>
 
-            <div className="flex items-center gap-1 overflow-x-auto">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
               {(
                 [
                   { id: 'all', label: 'Semua' },
@@ -2491,21 +2510,15 @@ export default function AdminPanelTab({
                   { id: 'security', label: 'Keamanan' },
                   { id: 'admin', label: 'Admin' },
                   { id: 'api', label: 'API' },
-                  { id: 'database', label: 'Database' },
                   { id: 'power', label: 'Power' },
                   { id: 'files', label: 'Files' },
-                  { id: 'backup', label: 'Backup' },
                 ] as const
               ).map((cat) => (
                 <button
                   key={cat.id}
                   type="button"
                   onClick={() => setAuditCategory(cat.id)}
-                  className={`h-7 px-2.5 rounded text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                    auditCategory === cat.id
-                      ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950'
-                      : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
-                  }`}
+                  className={`zh-chip ${auditCategory === cat.id ? 'on' : ''}`}
                 >
                   {cat.label}
                 </button>
@@ -2516,35 +2529,35 @@ export default function AdminPanelTab({
           {loadingSecurity && !securityOverview ? (
             <div className="p-4 space-y-2.5">
               {[0, 1, 2, 3].map((idx) => (
-                <ShimmerBlock key={idx} className="h-9 w-full rounded" />
+                <ShimmerBlock key={idx} className="h-10 w-full rounded-[12px]" />
               ))}
             </div>
           ) : filteredSystemLogs.length === 0 ? (
-            <div className="p-8 text-center text-xs text-zinc-500">
+            <div className="p-8 text-center text-xs font-semibold text-[var(--dim)]">
               Belum ada aktivitas audit yang cocok dengan filter.
             </div>
           ) : (
-            <div className="divide-y divide-zinc-100 dark:divide-zinc-800/70 max-h-80 overflow-y-auto">
+            <div className="divide-y-2 divide-dashed divide-[rgb(var(--wpc)/0.14)] max-h-80 overflow-y-auto">
               {filteredSystemLogs.slice(0, 40).map((entry) => (
                 <div
                   key={entry.id}
-                  className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40"
+                  className="px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs hover:bg-[var(--card2)] transition-colors"
                 >
                   <div className="min-w-0 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <span className="font-mono text-[11px] uppercase font-semibold text-cyan-600 dark:text-cyan-400">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="zh-tag sky font-mono">
                         {entry.category}
                       </span>
-                      <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                      <span className="font-bold text-[var(--text)]">
                         {entry.detail}
                       </span>
                     </div>
-                    <div className="text-[11px] font-mono text-zinc-500 truncate">
+                    <div className="text-[11px] font-mono text-[var(--dim)] truncate">
                       {entry.actorName} ({entry.actorEmail})
                       {entry.serverName ? ` · Server: ${entry.serverName}` : ''}
                     </div>
                   </div>
-                  <div className="text-[11px] font-mono text-zinc-400 whitespace-nowrap tabular-nums shrink-0 sm:text-right">
+                  <div className="text-[11px] font-mono text-[var(--dim)] whitespace-nowrap tabular-nums shrink-0 sm:text-right">
                     <div>{entry.ip}</div>
                     <div>
                       {new Date(entry.timestamp).toLocaleString('id-ID', {
@@ -2572,6 +2585,7 @@ export default function AdminPanelTab({
         }}
       />
 
+      {/* Create User Modal */}
       <AnimatePresence>
         {createUserOpen && (
           <motion.div
@@ -2580,7 +2594,7 @@ export default function AdminPanelTab({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.14 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[3px] p-4"
             role="dialog"
             aria-modal="true"
             aria-labelledby="admin-create-user-title"
@@ -2593,10 +2607,10 @@ export default function AdminPanelTab({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.97, y: 6 }}
               transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              className="w-full max-w-md bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden max-h-[92vh] flex flex-col shadow-2xl"
+              className="zh-card-lg w-full max-w-md bg-[var(--card)] overflow-hidden max-h-[92vh] flex flex-col"
             >
-              <div className="px-4 sm:px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2 shrink-0">
-                <h2 id="admin-create-user-title" className="text-sm font-semibold truncate">
+              <div className="px-5 py-4 border-b-[2.5px] border-[var(--ink)] bg-[var(--card2)] flex items-center justify-between gap-2 shrink-0">
+                <h2 id="admin-create-user-title" className="text-base font-bold text-[var(--text)] truncate">
                   Tambah User Baru
                 </h2>
                 <button
@@ -2604,14 +2618,14 @@ export default function AdminPanelTab({
                   disabled={savingUser}
                   onClick={() => setCreateUserOpen(false)}
                   aria-label="Tutup modal tambah user"
-                  className="w-8 h-8 rounded-md flex items-center justify-center text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer shrink-0 disabled:opacity-50"
+                  className="zh-ib !w-9 !h-9 !rounded-[11px]"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <form onSubmit={handleCreateUser} className="p-4 sm:p-5 space-y-4 overflow-y-auto">
+              <form onSubmit={handleCreateUser} className="p-5 space-y-4 overflow-y-auto">
                 <div className="space-y-1.5">
-                  <label htmlFor="adm-new-name" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="adm-new-name" className="block text-xs font-bold uppercase tracking-wider text-[var(--dim)]">
                     Nama Lengkap
                   </label>
                   <input
@@ -2621,11 +2635,11 @@ export default function AdminPanelTab({
                     minLength={2}
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
-                    className="w-full h-9 px-3 rounded-md bg-transparent border border-zinc-300 dark:border-zinc-800 text-sm focus:outline-none focus:border-zinc-500"
+                    className="zh-inp"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="adm-new-email" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="adm-new-email" className="block text-xs font-bold uppercase tracking-wider text-[var(--dim)]">
                     Email
                   </label>
                   <input
@@ -2634,11 +2648,11 @@ export default function AdminPanelTab({
                     required
                     value={newEmail}
                     onChange={(e) => setNewEmail(e.target.value)}
-                    className="w-full h-9 px-3 rounded-md bg-transparent border border-zinc-300 dark:border-zinc-800 text-sm focus:outline-none focus:border-zinc-500"
+                    className="zh-inp"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="adm-new-pass" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="adm-new-pass" className="block text-xs font-bold uppercase tracking-wider text-[var(--dim)]">
                     Password
                   </label>
                   <input
@@ -2649,36 +2663,36 @@ export default function AdminPanelTab({
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Minimal 6 karakter"
-                    className="w-full h-9 px-3 rounded-md bg-transparent border border-zinc-300 dark:border-zinc-800 text-sm focus:outline-none focus:border-zinc-500"
+                    className="zh-inp"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="adm-new-role" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="adm-new-role" className="block text-xs font-bold uppercase tracking-wider text-[var(--dim)]">
                     Role
                   </label>
                   <select
                     id="adm-new-role"
                     value={newRole}
                     onChange={(e) => setNewRole(e.target.value as UserRole)}
-                    className="w-full h-9 px-3 rounded-md bg-white dark:bg-[#09090B] border border-zinc-300 dark:border-zinc-800 text-xs focus:outline-none focus:border-zinc-500"
+                    className="zh-inp text-xs font-bold"
                   >
                     <option value="user">User</option>
                     <option value="admin">Admin</option>
                   </select>
                 </div>
-                <div className="pt-2 flex justify-end gap-2 border-t border-zinc-200 dark:border-zinc-800">
+                <div className="pt-3 flex justify-end gap-2.5 border-t-2 border-dashed border-[rgb(var(--wpc)/0.16)]">
                   <button
                     type="button"
                     disabled={savingUser}
                     onClick={() => setCreateUserOpen(false)}
-                    className="h-9 px-3.5 rounded-md border border-zinc-200 dark:border-zinc-800 text-xs font-medium cursor-pointer disabled:opacity-50"
+                    className="zh-btn sec sm"
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
                     disabled={savingUser}
-                    className="h-9 px-4 rounded-md bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                    className="zh-btn sm"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{savingUser ? 'Menyimpan...' : 'Simpan User'}</span>
@@ -2690,6 +2704,7 @@ export default function AdminPanelTab({
         )}
       </AnimatePresence>
 
+      {/* Edit User Modal */}
       <AnimatePresence>
         {editingUser && (
           <motion.div
@@ -2698,7 +2713,7 @@ export default function AdminPanelTab({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.14 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[3px] p-4"
             role="dialog"
             aria-modal="true"
             aria-labelledby="admin-edit-user-title"
@@ -2711,10 +2726,10 @@ export default function AdminPanelTab({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.97, y: 6 }}
               transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              className="w-full max-w-md bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden max-h-[92vh] flex flex-col shadow-2xl"
+              className="zh-card-lg w-full max-w-md bg-[var(--card)] overflow-hidden max-h-[92vh] flex flex-col"
             >
-              <div className="px-4 sm:px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2 shrink-0">
-                <h2 id="admin-edit-user-title" className="text-sm font-semibold truncate">
+              <div className="px-5 py-4 border-b-[2.5px] border-[var(--ink)] bg-[var(--card2)] flex items-center justify-between gap-2 shrink-0">
+                <h2 id="admin-edit-user-title" className="text-base font-bold text-[var(--text)] truncate">
                   Edit User: {editingUser.name}
                 </h2>
                 <button
@@ -2722,14 +2737,14 @@ export default function AdminPanelTab({
                   disabled={savingUser}
                   onClick={() => setEditingUser(null)}
                   aria-label="Tutup modal edit user"
-                  className="w-8 h-8 rounded-md flex items-center justify-center text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer shrink-0 disabled:opacity-50"
+                  className="zh-ib !w-9 !h-9 !rounded-[11px]"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <form onSubmit={handleUpdateUser} className="p-4 sm:p-5 space-y-4 overflow-y-auto">
+              <form onSubmit={handleUpdateUser} className="p-5 space-y-4 overflow-y-auto">
                 <div className="space-y-1.5">
-                  <label htmlFor="adm-edit-name" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="adm-edit-name" className="block text-xs font-bold uppercase tracking-wider text-[var(--dim)]">
                     Nama Lengkap
                   </label>
                   <input
@@ -2739,11 +2754,11 @@ export default function AdminPanelTab({
                     minLength={2}
                     value={editName}
                     onChange={(e) => setEditName(e.target.value)}
-                    className="w-full h-9 px-3 rounded-md bg-transparent border border-zinc-300 dark:border-zinc-800 text-sm focus:outline-none focus:border-zinc-500"
+                    className="zh-inp"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="adm-edit-email" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="adm-edit-email" className="block text-xs font-bold uppercase tracking-wider text-[var(--dim)]">
                     Email
                   </label>
                   <input
@@ -2752,11 +2767,11 @@ export default function AdminPanelTab({
                     required
                     value={editEmail}
                     onChange={(e) => setEditEmail(e.target.value)}
-                    className="w-full h-9 px-3 rounded-md bg-transparent border border-zinc-300 dark:border-zinc-800 text-sm focus:outline-none focus:border-zinc-500"
+                    className="zh-inp"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="adm-edit-role" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="adm-edit-role" className="block text-xs font-bold uppercase tracking-wider text-[var(--dim)]">
                     Role
                   </label>
                   <select
@@ -2764,14 +2779,14 @@ export default function AdminPanelTab({
                     value={editRole}
                     disabled={editingUser.id === currentUser.id}
                     onChange={(e) => setEditRole(e.target.value as UserRole)}
-                    className="w-full h-9 px-3 rounded-md bg-white dark:bg-[#09090B] border border-zinc-300 dark:border-zinc-800 text-xs focus:outline-none focus:border-zinc-500 disabled:opacity-50"
+                    className="zh-inp text-xs font-bold disabled:opacity-50"
                   >
                     <option value="user">User</option>
                     <option value="admin">Admin</option>
                   </select>
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="adm-edit-pass" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="adm-edit-pass" className="block text-xs font-bold uppercase tracking-wider text-[var(--dim)]">
                     Reset Password (Opsional)
                   </label>
                   <input
@@ -2781,20 +2796,24 @@ export default function AdminPanelTab({
                     value={editPassword}
                     onChange={(e) => setEditPassword(e.target.value)}
                     placeholder="Kosongkan jika tidak diubah"
-                    className="w-full h-9 px-3 rounded-md bg-transparent border border-zinc-300 dark:border-zinc-800 text-sm focus:outline-none focus:border-zinc-500"
+                    className="zh-inp"
                   />
                 </div>
-                <div className="p-3 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 space-y-2.5">
-                  <label className="flex items-center gap-2 text-xs font-medium text-zinc-800 dark:text-zinc-200 cursor-pointer">
-                    <input
-                      type="checkbox"
+                <div className="zh-card-sm bg-[var(--card2)] p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-xs font-bold text-[var(--text)]">
+                      Suspend akun ini (cabut sesi &amp; blokir login)
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={editSuspended}
+                      aria-label="Suspend akun"
                       disabled={editingUser.id === currentUser.id}
-                      checked={editSuspended}
-                      onChange={(e) => setEditSuspended(e.target.checked)}
-                      className="w-4 h-4 rounded accent-red-600 disabled:opacity-45"
+                      onClick={() => setEditSuspended((v) => !v)}
+                      className={`zh-sw ${editSuspended ? 'on' : ''} disabled:opacity-45`}
                     />
-                    <span>Suspend akun ini (cabut sesi &amp; blokir login)</span>
-                  </label>
+                  </div>
                   {editSuspended && (
                     <input
                       type="text"
@@ -2803,23 +2822,23 @@ export default function AdminPanelTab({
                       onChange={(e) => setEditSuspendedReason(e.target.value)}
                       placeholder="Alasan suspend (opsional)"
                       maxLength={200}
-                      className="w-full h-8 px-2.5 rounded bg-white dark:bg-[#09090B] border border-zinc-300 dark:border-zinc-700 text-xs focus:outline-none focus:border-red-500 disabled:opacity-45"
+                      className="zh-inp !min-h-[38px] text-xs disabled:opacity-45"
                     />
                   )}
                 </div>
-                <div className="pt-2 flex justify-end gap-2 border-t border-zinc-200 dark:border-zinc-800">
+                <div className="pt-3 flex justify-end gap-2.5 border-t-2 border-dashed border-[rgb(var(--wpc)/0.16)]">
                   <button
                     type="button"
                     disabled={savingUser}
                     onClick={() => setEditingUser(null)}
-                    className="h-9 px-3.5 rounded-md border border-zinc-200 dark:border-zinc-800 text-xs font-medium cursor-pointer disabled:opacity-50"
+                    className="zh-btn sec sm"
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
                     disabled={savingUser}
-                    className="h-9 px-4 rounded-md bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 text-xs font-medium disabled:opacity-50 cursor-pointer"
+                    className="zh-btn sm"
                   >
                     {savingUser ? 'Menyimpan...' : 'Simpan Perubahan'}
                   </button>
@@ -2830,6 +2849,7 @@ export default function AdminPanelTab({
         )}
       </AnimatePresence>
 
+      {/* Transfer Server Owner Modal */}
       <AnimatePresence>
         {transferServer && (
           <motion.div
@@ -2838,7 +2858,7 @@ export default function AdminPanelTab({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.14 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[3px] p-4"
             role="dialog"
             aria-modal="true"
             aria-labelledby="admin-transfer-title"
@@ -2851,10 +2871,10 @@ export default function AdminPanelTab({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.97, y: 6 }}
               transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              className="w-full max-w-md bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden max-h-[92vh] flex flex-col shadow-2xl"
+              className="zh-card-lg w-full max-w-md bg-[var(--card)] overflow-hidden max-h-[92vh] flex flex-col"
             >
-              <div className="px-4 sm:px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2 shrink-0">
-                <h2 id="admin-transfer-title" className="text-sm font-semibold truncate">
+              <div className="px-5 py-4 border-b-[2.5px] border-[var(--ink)] bg-[var(--card2)] flex items-center justify-between gap-2 shrink-0">
+                <h2 id="admin-transfer-title" className="text-base font-bold text-[var(--text)] truncate">
                   Pindahkan Pemilik: {transferServer.name}
                 </h2>
                 <button
@@ -2862,27 +2882,27 @@ export default function AdminPanelTab({
                   disabled={transferring}
                   onClick={() => setTransferServer(null)}
                   aria-label="Tutup modal pindah pemilik"
-                  className="w-8 h-8 rounded-md flex items-center justify-center text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer shrink-0 disabled:opacity-50"
+                  className="zh-ib !w-9 !h-9 !rounded-[11px]"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <form onSubmit={handleTransferServer} className="p-4 sm:p-5 space-y-4 overflow-y-auto">
-                <div className="text-xs text-zinc-500">
+              <form onSubmit={handleTransferServer} className="p-5 space-y-4 overflow-y-auto">
+                <div className="zh-card-sm bg-[var(--card2)] p-3 text-xs text-[var(--dim)]">
                   Pemilik saat ini:{' '}
-                  <span className="font-medium text-zinc-800 dark:text-zinc-200">
+                  <span className="font-bold text-[var(--text)]">
                     {transferServer.ownerName} ({transferServer.ownerEmail})
                   </span>
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="adm-transfer-owner" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="adm-transfer-owner" className="block text-xs font-bold uppercase tracking-wider text-[var(--dim)]">
                     Pemilik Baru
                   </label>
                   <select
                     id="adm-transfer-owner"
                     value={transferOwnerId}
                     onChange={(e) => setTransferOwnerId(e.target.value)}
-                    className="w-full h-9 px-3 rounded-md bg-white dark:bg-[#09090B] border border-zinc-300 dark:border-zinc-800 text-xs focus:outline-none focus:border-zinc-500"
+                    className="zh-inp text-xs font-medium"
                   >
                     {users.map((u) => (
                       <option key={u.id} value={u.id} disabled={Boolean(u.suspended)}>
@@ -2892,12 +2912,12 @@ export default function AdminPanelTab({
                     ))}
                   </select>
                 </div>
-                <div className="pt-2 flex justify-end gap-2 border-t border-zinc-200 dark:border-zinc-800">
+                <div className="pt-3 flex justify-end gap-2.5 border-t-2 border-dashed border-[rgb(var(--wpc)/0.16)]">
                   <button
                     type="button"
                     disabled={transferring}
                     onClick={() => setTransferServer(null)}
-                    className="h-9 px-3.5 rounded-md border border-zinc-200 dark:border-zinc-800 text-xs font-medium cursor-pointer disabled:opacity-50"
+                    className="zh-btn sec sm"
                   >
                     Batal
                   </button>
@@ -2908,7 +2928,7 @@ export default function AdminPanelTab({
                       !transferOwnerId ||
                       transferOwnerId === transferServer.ownerId
                     }
-                    className="h-9 px-4 rounded-md bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 text-xs font-medium disabled:opacity-50 cursor-pointer"
+                    className="zh-btn sm"
                   >
                     {transferring ? 'Memindahkan...' : 'Pindahkan'}
                   </button>
@@ -2919,6 +2939,7 @@ export default function AdminPanelTab({
         )}
       </AnimatePresence>
 
+      {/* Suspend Server Modal */}
       <AnimatePresence>
         {suspendServerModal && (
           <motion.div
@@ -2927,7 +2948,7 @@ export default function AdminPanelTab({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.14 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[3px] p-4"
             role="dialog"
             aria-modal="true"
             aria-labelledby="admin-suspend-title"
@@ -2940,10 +2961,10 @@ export default function AdminPanelTab({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.97, y: 6 }}
               transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              className="w-full max-w-md bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden max-h-[92vh] flex flex-col shadow-2xl"
+              className="zh-card-lg w-full max-w-md bg-[var(--card)] overflow-hidden max-h-[92vh] flex flex-col"
             >
-              <div className="px-4 sm:px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2 shrink-0">
-                <h2 id="admin-suspend-title" className="text-sm font-semibold truncate">
+              <div className="px-5 py-4 border-b-[2.5px] border-[var(--ink)] bg-[var(--card2)] flex items-center justify-between gap-2 shrink-0">
+                <h2 id="admin-suspend-title" className="text-base font-bold text-[var(--text)] truncate">
                   Suspend Server: {suspendServerModal.name}
                 </h2>
                 <button
@@ -2951,21 +2972,21 @@ export default function AdminPanelTab({
                   disabled={suspendingServer}
                   onClick={() => setSuspendServerModal(null)}
                   aria-label="Tutup modal suspend server"
-                  className="w-8 h-8 rounded-md flex items-center justify-center text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer shrink-0 disabled:opacity-50"
+                  className="zh-ib !w-9 !h-9 !rounded-[11px]"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <form onSubmit={handleConfirmSuspendServer} className="p-4 sm:p-5 space-y-4 overflow-y-auto">
-                <p className="text-xs text-zinc-600 dark:text-zinc-400">
+              <form onSubmit={handleConfirmSuspendServer} className="p-5 space-y-4 overflow-y-auto">
+                <p className="text-xs text-[var(--dim)] leading-relaxed">
                   Proses server milik{' '}
-                  <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                  <span className="font-bold text-[var(--text)]">
                     {suspendServerModal.ownerName}
                   </span>{' '}
-                  akan dihentikan seketika dan seluruh akses start, file, database, backup, dan jadwal akan dikunci.
+                  akan dihentikan seketika dan seluruh akses start, file, dan jadwal akan dikunci.
                 </p>
                 <div className="space-y-1.5">
-                  <label htmlFor="adm-suspend-reason" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="adm-suspend-reason" className="block text-xs font-bold uppercase tracking-wider text-[var(--dim)]">
                     Alasan Suspend (Opsional)
                   </label>
                   <input
@@ -2975,22 +2996,22 @@ export default function AdminPanelTab({
                     value={suspendReason}
                     onChange={(e) => setSuspendReason(e.target.value)}
                     placeholder="Contoh: Tagihan tertunggak atau melebihi batas kuota"
-                    className="w-full h-9 px-3 rounded-md bg-transparent border border-zinc-300 dark:border-zinc-800 text-xs focus:outline-none focus:border-red-500"
+                    className="zh-inp"
                   />
                 </div>
-                <div className="pt-2 flex justify-end gap-2 border-t border-zinc-200 dark:border-zinc-800">
+                <div className="pt-3 flex justify-end gap-2.5 border-t-2 border-dashed border-[rgb(var(--wpc)/0.16)]">
                   <button
                     type="button"
                     disabled={suspendingServer}
                     onClick={() => setSuspendServerModal(null)}
-                    className="h-9 px-3.5 rounded-md border border-zinc-200 dark:border-zinc-800 text-xs font-medium cursor-pointer disabled:opacity-50"
+                    className="zh-btn sec sm"
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
                     disabled={suspendingServer}
-                    className="h-9 px-4 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                    className="zh-btn red sm"
                   >
                     <Ban className="w-3.5 h-3.5" />
                     <span>{suspendingServer ? 'Men-suspend...' : 'Konfirmasi Suspend'}</span>

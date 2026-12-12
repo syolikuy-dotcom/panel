@@ -13,6 +13,7 @@ import {
   getHostMemoryOptions,
 } from '@/lib/resource-limits';
 import { SERVER_BLUEPRINTS } from '@/lib/templates';
+import { ZhIconAlert, ZhIconPlus } from './zhaher-icons';
 import type {
   AdminUserSummary,
   HostInfo,
@@ -249,7 +250,7 @@ export default function CreateServerModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.14 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[3px] p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="create-server-title"
@@ -263,24 +264,29 @@ export default function CreateServerModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 6 }}
             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            className="w-full max-w-2xl bg-white dark:bg-[#111114] border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden max-h-[92vh] flex flex-col shadow-2xl"
+            className="zh-card-lg w-full max-w-2xl bg-[var(--card)] overflow-hidden max-h-[92vh] flex flex-col"
           >
-            <div className="px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between shrink-0">
-              <div>
-                <h2 id="create-server-title" className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                  Buat Server Baru
-                </h2>
-                {hostInfo && (
-                  <p className="text-[11px] font-mono text-zinc-500 mt-0.5 tabular-nums">
-                    Tersedia: {hostInfo.availableMemoryMb} MB RAM · {hostInfo.availableCpuPercent}% CPU
-                  </p>
-                )}
+            <div className="px-5 py-4 border-b-[2.5px] border-[var(--ink)] bg-[var(--card2)] flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="zh-qi !w-9 !h-9 !rounded-[11px] bg-[rgb(var(--acc))]">
+                  <ZhIconPlus className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <h2 id="create-server-title" className="text-base font-bold text-[var(--text)] truncate">
+                    Buat Server Baru
+                  </h2>
+                  {hostInfo && (
+                    <p className="text-[11px] font-mono text-[var(--dim)] mt-0.5 tabular-nums truncate">
+                      Tersedia: {hostInfo.availableMemoryMb} MB RAM · {hostInfo.availableCpuPercent}% CPU
+                    </p>
+                  )}
+                </div>
               </div>
               <button
                 type="button"
                 onClick={handleCloseModal}
                 aria-label="Tutup modal buat server"
-                className="w-8 h-8 rounded-md flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                className="zh-ib !w-9 !h-9 !rounded-[11px]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -291,7 +297,7 @@ export default function CreateServerModal({
                 <div className="space-y-1.5">
                   <label
                     htmlFor="srv-owner"
-                    className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+                    className="block text-xs font-bold uppercase tracking-wider text-[var(--dim)]"
                   >
                     Pemilik Server
                   </label>
@@ -301,7 +307,7 @@ export default function CreateServerModal({
                     onChange={(e) =>
                       setOwnerSelection({ key: ownerSelectionKey, id: e.target.value })
                     }
-                    className="w-full h-9 px-3 rounded-md bg-white dark:bg-[#09090B] border border-zinc-300 dark:border-zinc-800 text-xs focus:outline-none focus:border-cyan-600 dark:focus:border-cyan-500"
+                    className="zh-inp text-xs font-medium"
                   >
                     {ownerOptions.map((u) => (
                       <option key={u.id} value={u.id} disabled={Boolean(u.suspended)}>
@@ -313,11 +319,11 @@ export default function CreateServerModal({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
                 <div className="space-y-1.5 min-w-0">
                   <label
                     htmlFor="srv-name"
-                    className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 truncate"
+                    className="block text-xs font-bold uppercase tracking-wider text-[var(--dim)] truncate"
                   >
                     Nama Server
                   </label>
@@ -330,23 +336,19 @@ export default function CreateServerModal({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="bot-worker-01"
-                    className="w-full h-9 px-3 rounded-md bg-transparent border border-zinc-300 dark:border-zinc-800 text-sm focus:outline-none focus:border-cyan-600 dark:focus:border-cyan-500"
+                    className="zh-inp"
                   />
                 </div>
 
                 <div className="space-y-1.5 min-w-0">
-                  <span className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 truncate">
+                  <span className="block text-xs font-bold uppercase tracking-wider text-[var(--dim)] truncate">
                     Runtime Server
                   </span>
-                  <div className="grid grid-cols-2 gap-1 p-0.5 bg-zinc-100 dark:bg-zinc-900 rounded-md border border-zinc-200 dark:border-zinc-800">
+                  <div className="zh-seg w-full grid grid-cols-2">
                     <button
                       type="button"
                       onClick={() => handleRuntimeChange('nodejs')}
-                      className={`h-8 text-xs font-medium rounded-sm transition-colors cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-1.5 ${
-                        runtime === 'nodejs'
-                          ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-zinc-100 shadow-xs'
-                          : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
-                      }`}
+                      className={runtime === 'nodejs' ? 'on' : ''}
                     >
                       <Box className="w-3.5 h-3.5" />
                       <span>Node.js</span>
@@ -354,11 +356,7 @@ export default function CreateServerModal({
                     <button
                       type="button"
                       onClick={() => handleRuntimeChange('python')}
-                      className={`h-8 text-xs font-medium rounded-sm transition-colors cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-1.5 ${
-                        runtime === 'python'
-                          ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-zinc-100 shadow-xs'
-                          : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
-                      }`}
+                      className={runtime === 'python' ? 'on' : ''}
                     >
                       <Code2 className="w-3.5 h-3.5" />
                       <span>Python</span>
@@ -368,16 +366,19 @@ export default function CreateServerModal({
               </div>
 
               {runtime === 'python' && hostInfo && !hostInfo.pythonVersion && (
-                <div className="px-3 py-2 rounded-md border border-amber-500/30 bg-amber-500/10 text-[11px] text-amber-700 dark:text-amber-300 leading-relaxed">
-                  Runtime <span className="font-mono font-semibold">python3</span> tidak terdeteksi pada host/container ini (umum terjadi pada egg Node.js seperti Pterodactyl Node.js Egg). Gunakan runtime <span className="font-semibold">Node.js</span> agar server dapat dijalankan.
+                <div className="zh-warn text-xs">
+                  <ZhIconAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div className="leading-relaxed">
+                    Runtime <span className="font-mono font-bold">python3</span> tidak terdeteksi pada host/container ini. Gunakan runtime <span className="font-bold">Node.js</span> agar server dapat dijalankan.
+                  </div>
                 </div>
               )}
 
               <div className="space-y-2">
-                <span className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <span className="block text-xs font-bold uppercase tracking-wider text-[var(--dim)]">
                   Template Awal (Starter Blueprint)
                 </span>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   {availableBlueprints.map((bp) => {
                     const active = selectedBlueprint?.id === bp.id;
                     return (
@@ -385,19 +386,19 @@ export default function CreateServerModal({
                         key={bp.id}
                         type="button"
                         onClick={() => handleBlueprintSelect(bp.id)}
-                        className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer flex flex-col justify-between gap-1 ${
+                        className={`zh-card-sm p-3 text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
                           active
-                            ? 'border-cyan-600 dark:border-cyan-500 bg-cyan-500/5 dark:bg-cyan-500/10'
-                            : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 bg-zinc-50/60 dark:bg-zinc-900/40'
+                            ? 'bg-[rgb(var(--acc)/0.22)] -translate-y-0.5'
+                            : 'bg-[var(--card2)] hover:bg-[var(--card)]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1.5">
-                          <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                          <span className="text-xs font-bold text-[var(--text)] truncate">
                             {bp.name}
                           </span>
-                          {active && <Check className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400 shrink-0" />}
+                          {active && <Check className="w-3.5 h-3.5 text-[var(--ok)] shrink-0" />}
                         </div>
-                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 line-clamp-2 leading-snug">
+                        <p className="text-[11px] text-[var(--dim)] line-clamp-2 leading-snug">
                           {bp.description}
                         </p>
                       </button>
@@ -409,9 +410,9 @@ export default function CreateServerModal({
               <div className="space-y-1.5">
                 <label
                   htmlFor="srv-startup"
-                  className="text-xs font-medium text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5"
+                  className="text-xs font-bold uppercase tracking-wider text-[var(--dim)] flex items-center gap-1.5"
                 >
-                  <Terminal className="w-3.5 h-3.5 text-zinc-400" />
+                  <Terminal className="w-3.5 h-3.5" />
                   <span>Perintah Startup</span>
                 </label>
                 <input
@@ -421,14 +422,14 @@ export default function CreateServerModal({
                   value={startupCommand}
                   onChange={(e) => setStartupCommand(e.target.value)}
                   placeholder={runtime === 'nodejs' ? 'node index.js' : 'python3 -u main.py'}
-                  className="w-full h-9 px-3 rounded-md bg-transparent border border-zinc-300 dark:border-zinc-800 text-xs font-mono focus:outline-none focus:border-cyan-600 dark:focus:border-cyan-500"
+                  className="zh-inp font-mono text-xs"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label
                   htmlFor="srv-desc"
-                  className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+                  className="block text-xs font-bold uppercase tracking-wider text-[var(--dim)]"
                 >
                   Catatan (Opsional)
                 </label>
@@ -438,17 +439,17 @@ export default function CreateServerModal({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="REST API, Discord/Telegram bot, atau background worker"
-                  className="w-full h-9 px-3 rounded-md bg-transparent border border-zinc-300 dark:border-zinc-800 text-sm focus:outline-none focus:border-cyan-600 dark:focus:border-cyan-500"
+                  className="zh-inp"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3 sm:gap-4">
+              <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
                 <div className="space-y-1.5 min-w-0">
                   <label
                     htmlFor="srv-mem"
-                    className="text-xs font-medium text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5 truncate"
+                    className="text-xs font-bold uppercase tracking-wider text-[var(--dim)] flex items-center gap-1.5 truncate"
                   >
-                    <MemoryStick className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                    <MemoryStick className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">Alokasi Memori</span>
                   </label>
                   <select
@@ -456,7 +457,7 @@ export default function CreateServerModal({
                     value={memoryLimitMb}
                     disabled={memoryOptions.length === 0}
                     onChange={(e) => setSelectedMemoryMb(Number(e.target.value))}
-                    className="w-full h-9 px-2.5 sm:px-3 rounded-md bg-white dark:bg-[#09090B] border border-zinc-300 dark:border-zinc-800 text-xs font-mono focus:outline-none focus:border-cyan-600 dark:focus:border-cyan-500 disabled:opacity-50"
+                    className="zh-inp font-mono text-xs"
                   >
                     {memoryOptions.length === 0 ? (
                       <option value={0}>Memori tersedia habis</option>
@@ -473,9 +474,9 @@ export default function CreateServerModal({
                 <div className="space-y-1.5 min-w-0">
                   <label
                     htmlFor="srv-cpu"
-                    className="text-xs font-medium text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5 truncate"
+                    className="text-xs font-bold uppercase tracking-wider text-[var(--dim)] flex items-center gap-1.5 truncate"
                   >
-                    <Cpu className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                    <Cpu className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">Batas CPU</span>
                   </label>
                   <select
@@ -483,7 +484,7 @@ export default function CreateServerModal({
                     value={cpuLimitPercent}
                     disabled={cpuOptions.length === 0}
                     onChange={(e) => setSelectedCpuPercent(Number(e.target.value))}
-                    className="w-full h-9 px-2.5 sm:px-3 rounded-md bg-white dark:bg-[#09090B] border border-zinc-300 dark:border-zinc-800 text-xs font-mono focus:outline-none focus:border-cyan-600 dark:focus:border-cyan-500 disabled:opacity-50"
+                    className="zh-inp font-mono text-xs"
                   >
                     {cpuOptions.length === 0 ? (
                       <option value={0}>Batas CPU habis</option>
@@ -498,29 +499,33 @@ export default function CreateServerModal({
                 </div>
               </div>
 
-              <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 cursor-pointer pt-1">
-                <input
-                  type="checkbox"
-                  checked={autoRestart}
-                  onChange={(e) => setAutoRestart(e.target.checked)}
-                  className="w-4 h-4 rounded border-zinc-300 dark:border-zinc-700 accent-cyan-600 cursor-pointer"
+              <div className="zh-card-sm bg-[var(--card2)] px-3.5 py-2.5 flex items-center justify-between gap-3">
+                <span className="text-xs font-bold text-[var(--text)]">
+                  Auto-restart otomatis saat proses berhenti
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={autoRestart}
+                  aria-label="Aktifkan auto-restart otomatis"
+                  onClick={() => setAutoRestart((v) => !v)}
+                  className={`zh-sw ${autoRestart ? 'on' : ''}`}
                 />
-                <span>Auto-restart otomatis saat proses berhenti</span>
-              </label>
+              </div>
 
-              <div className="pt-3 flex items-center justify-end gap-2 border-t border-zinc-200 dark:border-zinc-800">
+              <div className="pt-3 flex items-center justify-end gap-2.5 border-t-2 border-dashed border-[rgb(var(--wpc)/0.16)]">
                 <button
                   type="button"
                   onClick={handleCloseModal}
                   disabled={submitting}
-                  className="h-9 px-3.5 rounded-md border border-zinc-200 dark:border-zinc-800 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                  className="zh-btn sec sm"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={submitting || resourceUnavailable}
-                  className="h-9 px-4 rounded-md bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 hover:opacity-90 disabled:opacity-50 text-xs font-medium transition-opacity cursor-pointer whitespace-nowrap"
+                  className="zh-btn sm"
                 >
                   {submitting ? 'Membuat...' : 'Buat Server'}
                 </button>

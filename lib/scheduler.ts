@@ -1,4 +1,3 @@
-import { createServerBackup } from './backups';
 import {
   getServerById,
   getServerScheduleById,
@@ -58,8 +57,6 @@ export function describeScheduleAction(action: ScheduleActionType, payload?: str
       return 'Stop Server';
     case 'power_restart':
       return 'Restart Server';
-    case 'backup':
-      return 'Buat Backup Snapshot';
     case 'console_command':
       return payload ? `Kirim Console: ${payload}` : 'Kirim Perintah Console';
   }
@@ -103,16 +100,6 @@ export async function executeServerSchedule(
         await restartServerProcess(serverId);
         message = 'Server berhasil di-restart sesuai jadwal.';
         break;
-      case 'backup': {
-        const bkp = await createServerBackup(
-          serverId,
-          `Auto: ${schedule.name}`,
-          actorName,
-          { autoPruneUnlocked: true }
-        );
-        message = `Backup ${bkp.filename} selesai dibuat.`;
-        break;
-      }
       case 'console_command': {
         const cmd = (schedule.payload || '').trim();
         if (!cmd) {
