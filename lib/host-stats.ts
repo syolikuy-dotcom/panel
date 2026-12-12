@@ -170,7 +170,8 @@ export function computePanelQuotaSummary(
   servers: ServerQuotaSample[],
   totalMemMb: number,
   freeMemMb: number,
-  totalCpuPercent: number
+  totalCpuPercent: number,
+  osReserveMb = 0
 ): PanelQuotaSummary {
   let activeServersCount = 0;
   let allocatedMemoryMb = 0;
@@ -197,10 +198,14 @@ export function computePanelQuotaSummary(
     }
   }
 
+  const safeReserveMb = Math.max(0, Math.round(osReserveMb));
   const activeExtraReservedMb = Math.max(0, allocatedMemoryMb - Math.round(panelMemoryUsedMb));
   const availableMemoryMb = Math.max(
     0,
-    Math.min(totalMemMb - allocatedMemoryMb, freeMemMb - activeExtraReservedMb)
+    Math.min(
+      totalMemMb - allocatedMemoryMb - safeReserveMb,
+      freeMemMb - activeExtraReservedMb - safeReserveMb
+    )
   );
   const availableCpuPercent = Math.max(0, totalCpuPercent - allocatedCpuPercent);
 

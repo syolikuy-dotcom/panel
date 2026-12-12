@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import {
   createServerBackup,
-  readServerBackupFile,
+  openServerBackupStream,
   removeServerBackup,
   restoreServerBackup,
 } from '@/lib/backups';
@@ -49,14 +49,14 @@ export async function GET(
 
   if (mode === 'download') {
     try {
-      const file = readServerBackupFile(id, backupId);
+      const file = openServerBackupStream(id, backupId);
       const safeName = file.filename.replace(/["\r\n]/g, '_');
-      return new Response(new Uint8Array(file.buffer), {
+      return new Response(file.stream, {
         status: 200,
         headers: {
           'Content-Type': 'application/zip',
           'Content-Disposition': `attachment; filename="${safeName}"`,
-          'Content-Length': String(file.buffer.length),
+          'Content-Length': String(file.sizeBytes),
           'Cache-Control': 'no-store',
         },
       });

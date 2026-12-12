@@ -89,6 +89,8 @@ function runPackageCommand(
         NODE_ENV: process.env.NODE_ENV ?? 'production',
         PATH: process.env.PATH || '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
         HOME: cwd,
+        LANG: process.env.LANG || 'C.UTF-8',
+        LC_ALL: process.env.LC_ALL || 'C.UTF-8',
         npm_config_update_notifier: 'false',
         npm_config_fund: 'false',
         npm_config_audit: 'false',
@@ -354,13 +356,33 @@ export async function POST(
 
     const basePkg = packageName.split(/[=<>!~\[]/)[0].toLowerCase();
     const venvPip = path.join(cwd, '.venv', 'bin', 'pip');
-    const pipBin = fs.existsSync(venvPip) ? venvPip : 'pip3';
 
     if (action === 'install') {
-      const installArgs = fs.existsSync(venvPip)
+      if (!fs.existsSync(venvPip)) {
+        const venvCreate = await runPackageCommand('python3', ['-m', 'venv', '.venv'], cwd);
+        if (venvCreate.code !== 0 && fs.existsSync(path.join(cwd, '.venv'))) {
+          fs.rmSync(path.join(cwd, '.venv'), { recursive: true, force: true });
+        }
+      }
+
+      const useVenv = fs.existsSync(venvPip);
+      const pipBin = useVenv ? venvPip : 'pip3';
+      let installArgs = useVenv
         ? ['install', '--no-cache-dir', '--progress-bar=off', packageName]
         : ['install', '--no-cache-dir', '--progress-bar=off', '--target', '.py_packages', packageName];
-      const result = await runPackageCommand(pipBin, installArgs, cwd);
+      let result = await runPackageCommand(pipBin, installArgs, cwd);
+      if (result.code !== 0 && !useVenv && /externally-managed-environment/i.test(result.output)) {
+        installArgs = [
+          'install',
+          '--no-cache-dir',
+          '--progress-bar=off',
+          '--break-system-packages',
+          '--target',
+          '.py_packages',
+          packageName,
+        ];
+        result = await runPackageCommand(pipBin, installArgs, cwd);
+      }
       if (result.code !== 0) {
         return NextResponse.json(
           { error: result.output || `pip install gagal dengan kode ${result.code}.` },

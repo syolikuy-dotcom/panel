@@ -7,6 +7,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { StringDecoder } from 'node:string_decoder';
 import {
+  DATA_ROOT,
   getServerById,
   listAllServers,
   recordAuditLog,
@@ -109,6 +110,23 @@ const globalForPm = globalThis as unknown as {
     pipVersion: string | null;
   };
   __nodalHostCpuSampler?: HostCpuSamplerState;
+  __nodalProcTreeCache?: {
+    atMs: number;
+    childrenByParent: Map<number, number[]>;
+    pgrpMembers: Map<number, number[]>;
+  };
+  __nodalDiskCache?: {
+    atMs: number;
+    value: { diskTotalGb: number; diskUsedGb: number; diskFreeGb: number };
+  };
+  __nodalSwapCache?: {
+    atMs: number;
+    value: { swapTotalMb: number; swapUsedMb: number; swapFreeMb: number };
+  };
+  __nodalCgroupCpuCache?: {
+    atMs: number;
+    value: number;
+  };
 };
 
 function getProcessMap(): Map<string, ManagedProcess> {
@@ -1357,13 +1375,21 @@ function emitStatus(serverId: string): void {
   emitWorkspaceChanged(`status:${serverId}`);
 }
 
-function collectProcessGroupPids(rootPid: number): number[] {
-  const pids = new Set<number>([rootPid]);
+function getProcTreeSnapshot(): {
+  childrenByParent: Map<number, number[]>;
+  pgrpMembers: Map<number, number[]>;
+} {
+  const now = Date.now();
+  const cached = globalForPm.__nodalProcTreeCache;
+  if (cached && now - cached.atMs < 350) {
+    return cached;
+  }
+
+  const childrenByParent = new Map<number, number[]>();
+  const pgrpMembers = new Map<number, number[]>();
+
   try {
     const procEntries = fs.readdirSync('/proc');
-    const childrenByParent = new Map<number, number[]>();
-    const pgrpMembers = new Map<number, number[]>();
-
     for (const entry of procEntries) {
       if (!/^\d+$/.test(entry)) continue;
       const pid = Number(entry);
@@ -1387,7 +1413,21 @@ function collectProcessGroupPids(rootPid: number): number[] {
       } catch {
       }
     }
+  } catch {
+  }
 
+  globalForPm.__nodalProcTreeCache = {
+    atMs: now,
+    childrenByParent,
+    pgrpMembers,
+  };
+  return { childrenByParent, pgrpMembers };
+}
+
+function collectProcessGroupPids(rootPid: number): number[] {
+  const pids = new Set<number>([rootPid]);
+  try {
+    const { childrenByParent, pgrpMembers } = getProcTreeSnapshot();
     const queue: number[] = [rootPid];
     while (queue.length > 0) {
       const current = queue.shift()!;
@@ -1470,30 +1510,24 @@ function readLinuxProcStats(state: ManagedProcess): { cpuPercent: number; memory
 
     for (const pid of pids) {
       try {
-        const statusPath = `/proc/${pid}/status`;
-        if (fs.existsSync(statusPath)) {
-          const content = fs.readFileSync(statusPath, 'utf8');
-          const match = /VmRSS:\s+(\d+)\s+kB/.exec(content);
-          if (match) {
-            totalRssKb += Number(match[1]);
-            hasRssSample = true;
-          }
+        const content = fs.readFileSync(`/proc/${pid}/status`, 'utf8');
+        const match = /VmRSS:\s+(\d+)\s+kB/.exec(content);
+        if (match) {
+          totalRssKb += Number(match[1]);
+          hasRssSample = true;
         }
       } catch {
       }
 
       try {
-        const statPath = `/proc/${pid}/stat`;
-        if (fs.existsSync(statPath)) {
-          const statContent = fs.readFileSync(statPath, 'utf8');
-          const closeParen = statContent.lastIndexOf(')');
-          if (closeParen !== -1) {
-            const fields = statContent.slice(closeParen + 2).split(' ');
-            const utime = Number(fields[11] || 0);
-            const stime = Number(fields[12] || 0);
-            totalJiffies += utime + stime;
-            hasStatSample = true;
-          }
+        const statContent = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
+        const closeParen = statContent.lastIndexOf(')');
+        if (closeParen !== -1) {
+          const fields = statContent.slice(closeParen + 2).split(' ');
+          const utime = Number(fields[11] || 0);
+          const stime = Number(fields[12] || 0);
+          totalJiffies += utime + stime;
+          hasStatSample = true;
         }
       } catch {
       }
@@ -1717,10 +1751,14 @@ function buildSafeEnv(
   const cwd = ensureServerDir(serverId);
   const diskEnv = readServerDotEnv(serverId);
   const existingNodeOpts = diskEnv.NODE_OPTIONS ? `${diskEnv.NODE_OPTIONS} ` : '';
+  const safeV8HeapMb = Math.max(128, Math.floor(server.memoryLimitMb * 0.8));
   let nodeOptions =
     server.runtime === 'nodejs' && !existingNodeOpts.includes('--max-old-space-size')
-      ? `${existingNodeOpts}--max-old-space-size=${server.memoryLimitMb}`.trim()
+      ? `${existingNodeOpts}--max-old-space-size=${safeV8HeapMb}`.trim()
       : diskEnv.NODE_OPTIONS;
+
+  const cpuCoresShare = Math.max(1, Math.min(4, Math.ceil((server.cpuLimitPercent || 100) / 100)));
+  const uvThreadPoolSize = String(Math.max(2, Math.min(4, cpuCoresShare * 2)));
 
   const pyPackagesDir = path.join(cwd, '.py_packages');
   const pythonPaths: string[] = [];
@@ -1762,6 +1800,7 @@ function buildSafeEnv(
     PATH: combinedPath,
     HOME: cwd,
     LANG: process.env.LANG || 'C.UTF-8',
+    LC_ALL: process.env.LC_ALL || 'C.UTF-8',
     TERM: 'xterm-256color',
     COLORTERM: 'truecolor',
     FORCE_COLOR: '1',
@@ -1771,6 +1810,7 @@ function buildSafeEnv(
     npm_config_color: 'always',
     NPM_CONFIG_PROGRESS: 'false',
     npm_config_progress: 'false',
+    npm_config_update_notifier: 'false',
     PY_COLORS: '1',
     PYTHONUNBUFFERED: '1',
     PYTHONIOENCODING: 'utf-8',
@@ -1779,11 +1819,11 @@ function buildSafeEnv(
     ...diskEnv,
     PORT: String(server.port),
     CMNTY_DB_DIR: path.join(cwd, '.cmnty_db'),
-    UV_THREADPOOL_SIZE: '4',
+    UV_THREADPOOL_SIZE: uvThreadPoolSize,
     OMP_NUM_THREADS: '1',
     OPENBLAS_NUM_THREADS: '1',
     MKL_NUM_THREADS: '1',
-    GOMAXPROCS: '1',
+    GOMAXPROCS: String(cpuCoresShare),
     ...(nodeOptions ? { NODE_OPTIONS: nodeOptions } : {}),
     ...(pythonPath ? { PYTHONPATH: pythonPath } : {}),
     ...(netMonitor
@@ -2079,25 +2119,47 @@ async function ensureServerDependencies(server: ServerConfig, cwd: string): Prom
     }
 
     if (hasCommandOnSystem('pip3', ['--version'])) {
-      await runProcessCommand(
-        server.id,
-        cwd,
-        'pip3',
-        ['install', '--no-cache-dir', '--progress-bar=off', '--target', '.py_packages', '-r', 'requirements.txt'],
-        netMonitor
-      );
+      try {
+        await runProcessCommand(
+          server.id,
+          cwd,
+          'pip3',
+          ['install', '--no-cache-dir', '--progress-bar=off', '--target', '.py_packages', '-r', 'requirements.txt'],
+          netMonitor
+        );
+      } catch (pipErr) {
+        if (state.manualStop) throw pipErr;
+        await runProcessCommand(
+          server.id,
+          cwd,
+          'pip3',
+          ['install', '--break-system-packages', '--no-cache-dir', '--progress-bar=off', '--target', '.py_packages', '-r', 'requirements.txt'],
+          netMonitor
+        );
+      }
       appendLog(server.id, 'system', 'Dependencies from requirements.txt installed successfully.');
       return;
     }
 
     if (hasCommandOnSystem('python3', ['-m', 'pip', '--version'])) {
-      await runProcessCommand(
-        server.id,
-        cwd,
-        'python3',
-        ['-m', 'pip', 'install', '--no-cache-dir', '--progress-bar=off', '--target', '.py_packages', '-r', 'requirements.txt'],
-        netMonitor
-      );
+      try {
+        await runProcessCommand(
+          server.id,
+          cwd,
+          'python3',
+          ['-m', 'pip', 'install', '--no-cache-dir', '--progress-bar=off', '--target', '.py_packages', '-r', 'requirements.txt'],
+          netMonitor
+        );
+      } catch (pipErr) {
+        if (state.manualStop) throw pipErr;
+        await runProcessCommand(
+          server.id,
+          cwd,
+          'python3',
+          ['-m', 'pip', 'install', '--break-system-packages', '--no-cache-dir', '--progress-bar=off', '--target', '.py_packages', '-r', 'requirements.txt'],
+          netMonitor
+        );
+      }
       appendLog(server.id, 'system', 'Dependencies from requirements.txt installed successfully.');
       return;
     }
@@ -2801,13 +2863,22 @@ function getSystemVersions(): {
 function getPrimaryIpv4Address(): string | null {
   try {
     const nets = os.networkInterfaces();
-    for (const ifaceList of Object.values(nets)) {
+    const candidates: Array<{ name: string; address: string; priority: number }> = [];
+    for (const [name, ifaceList] of Object.entries(nets)) {
       if (!ifaceList) continue;
       for (const iface of ifaceList) {
-        if (iface.family === 'IPv4' && !iface.internal && iface.address) {
-          return iface.address;
-        }
+        if (iface.family !== 'IPv4' || iface.internal || !iface.address) continue;
+        const lower = name.toLowerCase();
+        const isVirtual =
+          /^(docker|br-|veth|virbr|tun|tap|wg|tailscale|cni|flannel|kube)/.test(lower);
+        const isPrimaryPhysical = /^(enp|ens|eno|eth)/.test(lower);
+        const priority = isVirtual ? 3 : isPrimaryPhysical ? 1 : 2;
+        candidates.push({ name, address: iface.address, priority });
       }
+    }
+    candidates.sort((a, b) => a.priority - b.priority);
+    if (candidates.length > 0) {
+      return candidates[0].address;
     }
   } catch {
   }
@@ -2815,8 +2886,14 @@ function getPrimaryIpv4Address(): string | null {
 }
 
 function detectDiskStatsGb(): { diskTotalGb: number; diskUsedGb: number; diskFreeGb: number } {
+  const now = Date.now();
+  const cached = globalForPm.__nodalDiskCache;
+  if (cached && now - cached.atMs < 5000) {
+    return cached.value;
+  }
   try {
-    const stats = fs.statfsSync(process.cwd());
+    const targetPath = fs.existsSync(DATA_ROOT) ? DATA_ROOT : process.cwd();
+    const stats = fs.statfsSync(targetPath);
     const bsize = Number(stats.bsize || 0);
     const blocks = Number(stats.blocks || 0);
     const bfree = Number(stats.bfree || 0);
@@ -2825,11 +2902,13 @@ function detectDiskStatsGb(): { diskTotalGb: number; diskUsedGb: number; diskFre
     const totalGb = Number(((blocks * bsize) / gbDiv).toFixed(1));
     const freeGb = Number(((bavail * bsize) / gbDiv).toFixed(1));
     const usedGb = Number(Math.max(0, ((blocks - bfree) * bsize) / gbDiv).toFixed(1));
-    return {
+    const value = {
       diskTotalGb: totalGb,
       diskUsedGb: usedGb,
       diskFreeGb: freeGb,
     };
+    globalForPm.__nodalDiskCache = { atMs: now, value };
+    return value;
   } catch {
     return { diskTotalGb: 0, diskUsedGb: 0, diskFreeGb: 0 };
   }
@@ -2838,16 +2917,14 @@ function detectDiskStatsGb(): { diskTotalGb: number; diskUsedGb: number; diskFre
 function primeHostCpuBaseline(): void {
   if (globalForPm.__nodalHostCpuSampler?.lastSnapshot) return;
   try {
-    if (fs.existsSync('/proc/stat')) {
-      const stat = fs.readFileSync('/proc/stat', 'utf8');
-      const snap = parseProcStatCpuSnapshot(stat);
-      if (snap) {
-        globalForPm.__nodalHostCpuSampler = {
-          lastSnapshot: snap,
-          lastSampleAtMs: Date.now(),
-          lastPercent: null,
-        };
-      }
+    const stat = fs.readFileSync('/proc/stat', 'utf8');
+    const snap = parseProcStatCpuSnapshot(stat);
+    if (snap) {
+      globalForPm.__nodalHostCpuSampler = {
+        lastSnapshot: snap,
+        lastSampleAtMs: Date.now(),
+        lastPercent: null,
+      };
     }
   } catch {
   }
@@ -2864,24 +2941,27 @@ function detectHostCpuPercent(load1m: number, cpuCores: number): number {
   };
 
   try {
-    if (fs.existsSync('/proc/stat')) {
-      const stat = fs.readFileSync('/proc/stat', 'utf8');
-      const current = parseProcStatCpuSnapshot(stat);
-      const result = sampleHostCpuPercent(currentSampler, current, Date.now(), fallback, 900);
-      globalForPm.__nodalHostCpuSampler = result.nextState;
-      return result.percent;
-    }
+    const stat = fs.readFileSync('/proc/stat', 'utf8');
+    const current = parseProcStatCpuSnapshot(stat);
+    const result = sampleHostCpuPercent(currentSampler, current, Date.now(), fallback, 900);
+    globalForPm.__nodalHostCpuSampler = result.nextState;
+    return result.percent;
   } catch {
   }
   return currentSampler.lastPercent ?? fallback;
 }
 
 function detectSwapMb(): { swapTotalMb: number; swapUsedMb: number; swapFreeMb: number } {
+  const now = Date.now();
+  const cached = globalForPm.__nodalSwapCache;
+  if (cached && now - cached.atMs < 5000) {
+    return cached.value;
+  }
   try {
-    if (fs.existsSync('/proc/meminfo')) {
-      const meminfo = fs.readFileSync('/proc/meminfo', 'utf8');
-      return parseMeminfoSwapMb(meminfo);
-    }
+    const meminfo = fs.readFileSync('/proc/meminfo', 'utf8');
+    const value = parseMeminfoSwapMb(meminfo);
+    globalForPm.__nodalSwapCache = { atMs: now, value };
+    return value;
   } catch {
   }
   return { swapTotalMb: 0, swapUsedMb: 0, swapFreeMb: 0 };
@@ -3004,7 +3084,14 @@ function detectEffectiveMemoryMb(): { totalMemMb: number; freeMemMb: number } {
 }
 
 function detectEffectiveCpuCores(hostCpuCount: number): number {
+  const now = Date.now();
+  const cached = globalForPm.__nodalCgroupCpuCache;
+  if (cached && now - cached.atMs < 5000) {
+    return cached.value;
+  }
+
   const baseCores = hostCpuCount || 1;
+  let effective = baseCores;
   try {
     if (fs.existsSync('/sys/fs/cgroup/cpu.max')) {
       const parts = fs
@@ -3015,7 +3102,9 @@ function detectEffectiveCpuCores(hostCpuCount: number): number {
         const quota = Number(parts[0]);
         const period = Number(parts[1]);
         if (Number.isFinite(quota) && Number.isFinite(period) && quota > 0 && period > 0) {
-          return Math.max(1, Math.min(baseCores, Math.round(quota / period)));
+          effective = Math.max(1, Math.min(baseCores, Math.round(quota / period)));
+          globalForPm.__nodalCgroupCpuCache = { atMs: now, value: effective };
+          return effective;
         }
       }
     }
@@ -3026,12 +3115,13 @@ function detectEffectiveCpuCores(hostCpuCount: number): number {
       const quota = Number(fs.readFileSync('/sys/fs/cgroup/cpu/cpu.cfs_quota_us', 'utf8').trim());
       const period = Number(fs.readFileSync('/sys/fs/cgroup/cpu/cpu.cfs_period_us', 'utf8').trim());
       if (Number.isFinite(quota) && Number.isFinite(period) && quota > 0 && period > 0) {
-        return Math.max(1, Math.min(baseCores, Math.round(quota / period)));
+        effective = Math.max(1, Math.min(baseCores, Math.round(quota / period)));
       }
     }
   } catch {
   }
-  return baseCores;
+  globalForPm.__nodalCgroupCpuCache = { atMs: now, value: effective };
+  return effective;
 }
 
 function resolveCpuModel(rawModel: string | undefined, arch: string): string {
@@ -3086,11 +3176,13 @@ export function getHostInfo(): HostInfo {
   });
 
   const totalCpuPercent = Math.max(100, cpuCores * 100);
+  const osReserveMb = swap.swapTotalMb === 0 && totalMemMb >= 2048 ? 256 : 0;
   const quotaSummary = computePanelQuotaSummary(
     quotaSamples,
     totalMemMb,
     freeMemMb,
-    totalCpuPercent
+    totalCpuPercent,
+    osReserveMb
   );
 
   const arch = os.arch();

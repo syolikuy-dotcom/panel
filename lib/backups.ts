@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import AdmZip from 'adm-zip';
 import {
   MAX_SINGLE_FILE_BYTES,
@@ -119,15 +120,21 @@ export async function createServerBackup(
   }
   zip.writeZip(archivePath);
 
-  const archiveBuffer = fs.readFileSync(archivePath);
-  const sha256 = crypto.createHash('sha256').update(archiveBuffer).digest('hex');
+  const sizeBytes = fs.statSync(archivePath).size;
+  const sha256 = await new Promise<string>((resolve, reject) => {
+    const hash = crypto.createHash('sha256');
+    const rs = fs.createReadStream(archivePath, { highWaterMark: 64 * 1024 });
+    rs.on('data', (chunk) => hash.update(chunk));
+    rs.on('error', reject);
+    rs.on('end', () => resolve(hash.digest('hex')));
+  });
 
   const record: ServerBackup = {
     id: backupId,
     serverId,
     name: cleanName,
     filename,
-    sizeBytes: archiveBuffer.length,
+    sizeBytes,
     fileCount: files.length,
     sha256,
     locked: false,
@@ -273,6 +280,29 @@ export function readServerBackupFile(
   }
   return {
     buffer: fs.readFileSync(archivePath),
+    filename: backup.filename,
+  };
+}
+
+export function openServerBackupStream(
+  serverId: string,
+  backupId: string
+): { stream: ReadableStream<Uint8Array>; sizeBytes: number; filename: string } {
+  const backup = getServerBackupById(serverId, backupId);
+  if (!backup) {
+    throw new Error('Backup tidak ditemukan.');
+  }
+  const backupDir = getServerBackupDirectory(serverId);
+  const archivePath = resolveSafePath(backupDir, `${backup.id}.zip`);
+  if (!fs.existsSync(archivePath)) {
+    throw new Error('File arsip backup tidak tersedia di disk.');
+  }
+  const sizeBytes = fs.statSync(archivePath).size;
+  const nodeStream = fs.createReadStream(archivePath, { highWaterMark: 64 * 1024 });
+  const stream = Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>;
+  return {
+    stream,
+    sizeBytes,
     filename: backup.filename,
   };
 }

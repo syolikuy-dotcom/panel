@@ -16,7 +16,7 @@ export const MEMORY_PRESETS_MB = [
 ];
 
 export const CPU_PRESETS_PERCENT = [
-  10, 15, 25, 50, 75, 100,
+  10, 15, 25, 50, 75, 100, 150, 200,
 ];
 
 export function formatMemoryLabel(mb: number): string {
@@ -69,7 +69,8 @@ export function getPerServerMaxCpuPercent(
 ): number {
   const totalCpu = getHostMaxCpuPercent(host);
   const fairShare = Math.floor((totalCpu * 0.5) / 25) * 25;
-  return Math.max(MIN_PREFERRED_CPU_PERCENT, Math.min(100, fairShare));
+  const maxCap = totalCpu >= 400 ? 200 : 100;
+  return Math.max(MIN_PREFERRED_CPU_PERCENT, Math.min(maxCap, fairShare));
 }
 
 export function getEffectiveMinMemoryMb(effectiveMaxMem?: number): number {
