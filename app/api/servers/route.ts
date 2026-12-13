@@ -30,7 +30,7 @@ import {
 import type { ServerRuntime, ServerWithMetrics } from '@/lib/types';
 
 export async function GET(req: NextRequest) {
-  const auth = requireAuth(req, 'servers:read');
+  const auth = requireAuth(req);
   if (auth.error) return auth.error;
 
   ensureSchedulerStarted();
@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const auth = requireAuth(req, 'servers:write');
+  const auth = requireAuth(req);
   if (auth.error) return auth.error;
 
   ensureSchedulerStarted();
@@ -103,7 +103,7 @@ export async function POST(req: NextRequest) {
     parseSafeStartupCommand(startupCommand, runtime);
 
     const host = getHostInfo();
-    const minContainerFloor = host.totalMemoryMb > 0 && host.totalMemoryMb < 1024 ? 256 : 512;
+    const minContainerFloor = host.totalMemoryMb > 0 && host.totalMemoryMb < 1024 ? 128 : 256;
     if (host.availableMemoryMb < minContainerFloor) {
       return NextResponse.json(
         { error: `Sisa memori host sudah tidak mencukupi (minimal ${minContainerFloor} MB tersedia).` },
@@ -127,27 +127,27 @@ export async function POST(req: NextRequest) {
     const requestedMem = Number(body.memoryLimitMb);
     const requestedCpu = Number(body.cpuLimitPercent);
 
+    if (Number.isFinite(requestedMem) && requestedMem > perServerMaxMem) {
+      return NextResponse.json(
+        { error: `Alokasi memori per server maksimal ${perServerMaxMem} MB (1 GB) agar VPS tetap optimal.` },
+        { status: 400 }
+      );
+    }
     if (Number.isFinite(requestedMem) && requestedMem > host.availableMemoryMb) {
       return NextResponse.json(
         { error: `Alokasi memori melebihi sisa kapasitas host (${host.availableMemoryMb} MB tersedia).` },
         { status: 400 }
       );
     }
-    if (Number.isFinite(requestedMem) && requestedMem > perServerMaxMem) {
+    if (Number.isFinite(requestedCpu) && requestedCpu > perServerMaxCpu) {
       return NextResponse.json(
-        { error: `Alokasi memori per server maksimal ${perServerMaxMem} MB agar resource host tetap merata.` },
+        { error: `Batas CPU per server maksimal ${perServerMaxCpu}% agar VPS tetap stabil.` },
         { status: 400 }
       );
     }
     if (Number.isFinite(requestedCpu) && requestedCpu > host.availableCpuPercent) {
       return NextResponse.json(
         { error: `Batas CPU melebihi sisa kapasitas host (${host.availableCpuPercent}% tersedia).` },
-        { status: 400 }
-      );
-    }
-    if (Number.isFinite(requestedCpu) && requestedCpu > perServerMaxCpu) {
-      return NextResponse.json(
-        { error: `Batas CPU per server maksimal ${perServerMaxCpu}% agar resource host tetap merata.` },
         { status: 400 }
       );
     }

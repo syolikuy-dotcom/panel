@@ -3,7 +3,6 @@ import {
   getEffectiveServerAccess,
   getServerById,
   getUserById,
-  listUserApiKeys,
   recordAuditLog,
 } from '@/lib/db';
 import {
@@ -24,13 +23,11 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const access = requireServerAccess(req, id, 'console.read', 'servers:read');
+  const access = requireServerAccess(req, id, 'console.read');
   if (access.error) return access.error;
 
   const userId = access.user.id;
   const expectedTokenVersion = access.user.tokenVersion ?? 1;
-  const authMethod = access.authMethod;
-  const apiKeyId = access.apiKeyId;
   const encoder = new TextEncoder();
   let unsubscribe: (() => void) | null = null;
   let metricsTimer: ReturnType<typeof setInterval> | null = null;
@@ -94,10 +91,7 @@ export async function GET(
           if (
             !freshUser ||
             freshUser.suspended ||
-            (authMethod === 'session' && (freshUser.tokenVersion ?? 1) !== expectedTokenVersion) ||
-            (authMethod === 'api_key' &&
-              apiKeyId &&
-              !listUserApiKeys(userId).some((k) => k.id === apiKeyId))
+            (freshUser.tokenVersion ?? 1) !== expectedTokenVersion
           ) {
             sendEvent('auth-error', { status: 401, error: 'Sesi atau akses terminal dicabut.' });
             cleanup();
@@ -132,7 +126,7 @@ export async function GET(
           sendRaw(': ping\n\n');
         }
         sendEvent('metrics', getServerMetrics(id));
-      }, 500);
+      }, 750);
 
       req.signal.addEventListener('abort', () => {
         cleanup();
@@ -162,7 +156,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const access = requireServerAccess(req, id, 'console.write', 'servers:write');
+  const access = requireServerAccess(req, id, 'console.write');
   if (access.error) return access.error;
 
   try {

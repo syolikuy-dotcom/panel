@@ -32,23 +32,22 @@ import {
   ZhIconActivity,
   ZhIconBrandLogo,
   ZhIconChart,
+  ZhIconChat,
   ZhIconClock,
   ZhIconCrown,
   ZhIconFile,
   ZhIconGear,
-  ZhIconKey,
   ZhIconLogout,
   ZhIconMoon,
   ZhIconOwnerBadge,
   ZhIconPlus,
   ZhIconSearch,
   ZhIconServer,
-  ZhIconShield,
   ZhIconSun,
   ZhIconTerminal,
-  ZhIconUser,
   ZhIconUsers,
 } from './zhaher-icons';
+import type { ChatRealtimeEvent } from '@/lib/events';
 import type {
   HostInfo,
   PublicUser,
@@ -68,6 +67,9 @@ interface PanelContextValue {
   filesVersionByServer: Record<string, number>;
   domainVersions: Record<string, number>;
   deletedServerIds: string[];
+  unreadChatCount: number;
+  clearUnreadChat: () => void;
+  subscribeChatStream: (listener: (event: ChatRealtimeEvent) => void) => () => void;
   loadWorkspaceData: () => Promise<void>;
   refreshHostInfo: () => Promise<void>;
   openCreateModal: () => void;
@@ -78,6 +80,8 @@ interface PanelContextValue {
   handleServerDeleted: (serverId: string) => void;
   upsertServer: (server: ServerWithMetrics) => void;
 }
+
+const chatStreamListeners = new Set<(event: ChatRealtimeEvent) => void>();
 
 const PanelContext = createContext<PanelContextValue | null>(null);
 
@@ -108,6 +112,7 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
   const [commandOpen, setCommandOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [unreadChatCount, setUnreadChatCount] = useState(0);
   const lastStreamAtRef = useRef<number>(0);
 
   const serverMatch = pathname.match(
@@ -124,15 +129,19 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
       : 'console';
   const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
   const isHostRoute = pathname === '/host' || pathname.startsWith('/host/');
-  const isSecurityRoute = pathname === '/security' || pathname.startsWith('/security/');
-  const activeAdminSection: 'users' | 'servers' | 'api' | null =
-    pathname.startsWith('/admin/api')
-      ? 'api'
-      : pathname.startsWith('/admin/server')
-      ? 'servers'
-      : isAdminRoute
-      ? 'users'
-      : null;
+  const isChatRoute = pathname === '/chat' || pathname.startsWith('/chat/');
+  const activeAdminSection: 'users' | 'servers' | null = pathname.startsWith('/admin/server')
+    ? 'servers'
+    : isAdminRoute
+    ? 'users'
+    : null;
+
+  const isChatRouteRef = useRef(isChatRoute);
+  useEffect(() => {
+    isChatRouteRef.current = isChatRoute;
+  }, [isChatRoute]);
+
+  const effectiveUnreadChatCount = isChatRoute ? 0 : unreadChatCount;
 
   const loadWorkspaceData = useCallback(async () => {
     try {
@@ -307,6 +316,20 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
           }
           return;
         }
+        if (eventName === 'chat' && payload && typeof payload === 'object') {
+          const chatEvt = payload as ChatRealtimeEvent;
+          if (
+            chatEvt.type === 'message' &&
+            chatEvt.message?.userId !== userId &&
+            !isChatRouteRef.current
+          ) {
+            setUnreadChatCount((c) => Math.min(99, c + 1));
+          }
+          for (const listener of chatStreamListeners) {
+            listener(chatEvt);
+          }
+          return;
+        }
         if (eventName === 'domain-changed' && payload && typeof payload === 'object') {
           const { serverId, domain } = payload as { serverId?: string; domain?: string };
           if (domain) {
@@ -437,6 +460,20 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
     });
   }, []);
 
+  const clearUnreadChat = useCallback(() => {
+    setUnreadChatCount(0);
+  }, []);
+
+  const subscribeChatStream = useCallback(
+    (listener: (event: ChatRealtimeEvent) => void) => {
+      chatStreamListeners.add(listener);
+      return () => {
+        chatStreamListeners.delete(listener);
+      };
+    },
+    []
+  );
+
   const openCreateModal = useCallback(() => {
     setCreateOpen(true);
     void loadWorkspaceData();
@@ -472,6 +509,9 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
             filesVersionByServer,
             domainVersions,
             deletedServerIds,
+            unreadChatCount: effectiveUnreadChatCount,
+            clearUnreadChat,
+            subscribeChatStream,
             loadWorkspaceData,
             refreshHostInfo,
             openCreateModal,
@@ -492,6 +532,9 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
       filesVersionByServer,
       domainVersions,
       deletedServerIds,
+      effectiveUnreadChatCount,
+      clearUnreadChat,
+      subscribeChatStream,
       loadWorkspaceData,
       refreshHostInfo,
       openCreateModal,
@@ -510,12 +553,12 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
         routeKind={
           activeServerId
             ? 'server'
+            : isChatRoute
+            ? 'chat'
             : isAdminRoute
             ? 'admin'
             : isHostRoute
             ? 'host'
-            : isSecurityRoute
-            ? 'security'
             : 'dashboard'
         }
         serverTab={activeServerTab}
@@ -590,9 +633,17 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
       id: 'home',
       label: 'Server',
       href: '/',
-      active: !activeServerId && !isHostRoute && !isSecurityRoute && !isAdminRoute,
+      active: !activeServerId && !isChatRoute && !isHostRoute && !isAdminRoute,
       icon: ZhIconServer,
       badge: servers.length > 0 ? runningCount : 0,
+    },
+    {
+      id: 'chat',
+      label: 'Chat',
+      href: '/chat',
+      active: isChatRoute,
+      icon: ZhIconChat,
+      badge: effectiveUnreadChatCount > 0 ? effectiveUnreadChatCount : 0,
     },
     {
       id: 'host',
@@ -600,13 +651,6 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
       href: '/host',
       active: isHostRoute,
       icon: ZhIconChart,
-    },
-    {
-      id: 'security',
-      label: 'API',
-      href: '/security',
-      active: isSecurityRoute,
-      icon: ZhIconShield,
     },
     ...(user.role === 'admin'
       ? [
@@ -692,7 +736,7 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
             href="/"
             onClick={() => setMobileNavOpen(false)}
             className={navLinkClass(
-              !activeServerId && !isAdminRoute && !isHostRoute && !isSecurityRoute
+              !activeServerId && !isChatRoute && !isAdminRoute && !isHostRoute
             )}
           >
             <span className="flex items-center gap-2.5 min-w-0">
@@ -700,6 +744,22 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
               <span className="truncate">Daftar Server</span>
             </span>
             <span className="zh-tag card2 tabular-nums shrink-0">{servers.length}</span>
+          </Link>
+
+          <Link
+            href="/chat"
+            onClick={() => setMobileNavOpen(false)}
+            className={navLinkClass(!activeServerId && isChatRoute)}
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <ZhIconChat className="w-4 h-4 shrink-0" />
+              <span className="truncate">Global Chat</span>
+            </span>
+            {effectiveUnreadChatCount > 0 ? (
+              <span className="zh-tag tabular-nums shrink-0">{effectiveUnreadChatCount}</span>
+            ) : (
+              <span className="zh-tag acc shrink-0">Live</span>
+            )}
           </Link>
 
           <Link
@@ -716,17 +776,6 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
                 {Math.round(hostInfo.hostCpuPercent)}%
               </span>
             )}
-          </Link>
-
-          <Link
-            href="/security"
-            onClick={() => setMobileNavOpen(false)}
-            className={navLinkClass(!activeServerId && isSecurityRoute)}
-          >
-            <span className="flex items-center gap-2.5 min-w-0">
-              <ZhIconShield className="w-4 h-4 shrink-0" />
-              <span className="truncate">Keamanan &amp; API</span>
-            </span>
           </Link>
 
           {user.role === 'admin' && (
@@ -750,16 +799,6 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
                 <span className="flex items-center gap-2.5 min-w-0">
                   <ZhIconActivity className="w-4 h-4 shrink-0" />
                   <span className="truncate">Kelola Server</span>
-                </span>
-              </Link>
-              <Link
-                href="/admin/api"
-                onClick={() => setMobileNavOpen(false)}
-                className={navLinkClass(!activeServerId && activeAdminSection === 'api')}
-              >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <ZhIconKey className="w-4 h-4 shrink-0" />
-                  <span className="truncate">Application API</span>
                 </span>
               </Link>
             </div>
@@ -899,7 +938,7 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
               setMobileNavOpen(false);
               setProfileOpen(true);
             }}
-            title="Pengaturan akun & password"
+            title="Pengaturan akun, tema & keamanan"
             className="min-w-0 flex-1 flex items-center gap-2.5 text-left rounded-[13px] px-2 py-1.5 bg-[var(--card2)] border-[2px] border-[var(--ink)] hover:-translate-y-0.5 transition-transform cursor-pointer"
           >
             <span className="w-8 h-8 rounded-full bg-[rgb(var(--acc))] text-[var(--me-t)] border-[2px] border-[var(--ink)] grid place-items-center font-bold text-xs shrink-0">
@@ -1023,20 +1062,16 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
                     </Link>
                     <ChevronRight className="w-3.5 h-3.5 text-[var(--mute)] shrink-0" />
                     <span className="font-bold text-[var(--text)] whitespace-nowrap truncate">
-                      {activeAdminSection === 'api'
-                        ? 'Application API'
-                        : activeAdminSection === 'servers'
-                        ? 'Kelola Server'
-                        : 'Kelola User'}
+                      {activeAdminSection === 'servers' ? 'Kelola Server' : 'Kelola User'}
                     </span>
                   </>
+                ) : isChatRoute ? (
+                  <span className="font-bold text-[var(--text)] whitespace-nowrap truncate">
+                    Global Chat
+                  </span>
                 ) : isHostRoute ? (
                   <span className="font-bold text-[var(--text)] whitespace-nowrap truncate">
                     Resource Host
-                  </span>
-                ) : isSecurityRoute ? (
-                  <span className="font-bold text-[var(--text)] whitespace-nowrap truncate">
-                    Keamanan &amp; API
                   </span>
                 ) : (
                   <span className="font-bold text-[var(--text)] whitespace-nowrap truncate">
@@ -1080,12 +1115,23 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
             </div>
           </header>
 
-          <main className="flex-1 min-w-0 p-4 sm:p-6 pb-28 lg:pb-10 max-w-6xl w-full mx-auto">
+          <main
+            className={`flex-1 min-w-0 p-4 sm:p-6 max-w-6xl w-full mx-auto ${
+              isChatRoute ? 'pb-24 lg:pb-6' : 'pb-28 lg:pb-10'
+            }`}
+          >
             <motion.div
-              key={pathname}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              key={
+                activeServerId
+                  ? `server:${activeServerId}`
+                  : isAdminRoute
+                  ? 'admin'
+                  : pathname
+              }
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+              className="min-w-0 w-full"
             >
               {children}
             </motion.div>
@@ -1164,6 +1210,7 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
         <ProfileModal
           open={profileOpen}
           user={user}
+          logsVersion={domainVersions['global:logs'] || 0}
           onClose={() => setProfileOpen(false)}
           onUpdated={(updatedUser) => {
             setUser(updatedUser);

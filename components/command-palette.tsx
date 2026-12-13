@@ -9,15 +9,14 @@ import {
   CalendarClock,
   Cpu,
   FolderOpen,
-  KeyRound,
   LogOut,
+  MessageCircle,
   Monitor,
   Moon,
   Plus,
   Search,
   Server,
   Settings,
-  ShieldCheck,
   Sun,
   Terminal,
   UserCog,
@@ -127,6 +126,18 @@ export default function CommandPalette({
                   </Command.Item>
 
                   <Command.Item
+                    value="Global Chat Komunitas Obrolan Pesan"
+                    onSelect={() => runAndClose(() => router.push('/chat'))}
+                    className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-[12px] text-xs text-[var(--text)] cursor-pointer transition-colors"
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <MessageCircle className="w-4 h-4 text-[var(--ok)] shrink-0" />
+                      <span className="truncate font-bold">Global Chat</span>
+                    </span>
+                    <span className="zh-tag acc font-mono">/chat</span>
+                  </Command.Item>
+
+                  <Command.Item
                     value="Resource Host Hardware CPU RAM Disk"
                     onSelect={() => runAndClose(() => router.push('/host'))}
                     className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-[12px] text-xs text-[var(--text)] cursor-pointer transition-colors"
@@ -136,18 +147,6 @@ export default function CommandPalette({
                       <span className="truncate font-bold">Resource Host</span>
                     </span>
                     <span className="zh-tag card2 font-mono">/host</span>
-                  </Command.Item>
-
-                  <Command.Item
-                    value="Keamanan API Key Token Sesi Security Audit"
-                    onSelect={() => runAndClose(() => router.push('/security'))}
-                    className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-[12px] text-xs text-[var(--text)] cursor-pointer transition-colors"
-                  >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <ShieldCheck className="w-4 h-4 text-[var(--dim)] shrink-0" />
-                      <span className="truncate font-bold">Keamanan &amp; API Key</span>
-                    </span>
-                    <span className="zh-tag card2 font-mono">/security</span>
                   </Command.Item>
 
                   {user.role === 'admin' && (
@@ -174,18 +173,6 @@ export default function CommandPalette({
                           <span className="truncate font-bold">Kelola Server (Admin)</span>
                         </span>
                         <span className="zh-tag font-mono">/admin/server</span>
-                      </Command.Item>
-
-                      <Command.Item
-                        value="Admin Application API PLTA Key Rate Limit"
-                        onSelect={() => runAndClose(() => router.push('/admin/api'))}
-                        className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-[12px] text-xs text-[var(--text)] cursor-pointer transition-colors"
-                      >
-                        <span className="flex items-center gap-2.5 min-w-0">
-                          <KeyRound className="w-4 h-4 text-[var(--dim)] shrink-0" />
-                          <span className="truncate font-bold">Application API (plta_)</span>
-                        </span>
-                        <span className="zh-tag font-mono">/admin/api</span>
                       </Command.Item>
                     </>
                   )}
@@ -298,12 +285,12 @@ export default function CommandPalette({
                   </Command.Item>
 
                   <Command.Item
-                    value="Profil Akun Ubah Nama Password"
+                    value="Profil Akun Ubah Nama Password Keamanan Sesi Token Tema Aksen"
                     onSelect={() => runAndClose(onOpenProfile)}
                     className="flex items-center gap-2.5 px-3 py-2.5 rounded-[12px] text-xs text-[var(--text)] cursor-pointer transition-colors"
                   >
                     <UserCog className="w-4 h-4 text-[var(--dim)] shrink-0" />
-                    <span className="font-bold">Pengaturan Akun &amp; Password</span>
+                    <span className="font-bold">Pengaturan Akun, Tema &amp; Keamanan</span>
                   </Command.Item>
 
                   <Command.Item

@@ -15,6 +15,9 @@ export default function createNextConfig(phase: string): NextConfig {
     typescript: {
       ignoreBuildErrors: false,
     },
+    experimental: {
+      webpackMemoryOptimizations: true,
+    },
     async headers() {
       const cspDirectives = [
         "default-src 'self'",

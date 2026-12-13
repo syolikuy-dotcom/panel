@@ -1,5 +1,5 @@
-import SecurityCenterView from '@/components/security-center';
+import { redirect } from 'next/navigation';
 
 export default function SecurityPage() {
-  return <SecurityCenterView />;
+  redirect('/');
 }

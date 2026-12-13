@@ -49,7 +49,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const access = requireServerAccess(req, id, 'schedules.manage', 'servers:read');
+  const access = requireServerAccess(req, id, 'schedules.manage');
   if (access.error) return access.error;
 
   ensureSchedulerStarted();
@@ -61,13 +61,9 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const access = requireServerAccess(
-    req,
-    id,
-    'schedules.manage',
-    ['schedules:write', 'servers:write'],
-    { allowWhenSuspended: false }
-  );
+  const access = requireServerAccess(req, id, 'schedules.manage', {
+    allowWhenSuspended: false,
+  });
   if (access.error) return access.error;
 
   ensureSchedulerStarted();
@@ -141,13 +137,9 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const access = requireServerAccess(
-    req,
-    id,
-    'schedules.manage',
-    ['schedules:write', 'servers:write'],
-    { allowWhenSuspended: false }
-  );
+  const access = requireServerAccess(req, id, 'schedules.manage', {
+    allowWhenSuspended: false,
+  });
   if (access.error) return access.error;
 
   ensureSchedulerStarted();
@@ -250,13 +242,9 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const access = requireServerAccess(
-    req,
-    id,
-    'schedules.manage',
-    ['schedules:write', 'servers:write'],
-    { allowWhenSuspended: false }
-  );
+  const access = requireServerAccess(req, id, 'schedules.manage', {
+    allowWhenSuspended: false,
+  });
   if (access.error) return access.error;
 
   const { searchParams } = new URL(req.url);

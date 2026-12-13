@@ -103,7 +103,7 @@ const structuredData = {
   },
 };
 
-const initThemeScript = `(function(){try{var t=localStorage.getItem('nodal_theme')||'light';var a=localStorage.getItem('cmnty_accent')||'green';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var h=document.documentElement;h.setAttribute('data-theme',d?'dark':'light');h.classList.toggle('dark',d);h.setAttribute('data-accent',a);}catch(e){}})();`;
+const initThemeScript = `(function(){try{var t=localStorage.getItem('nodal_theme')||'dark';var a=localStorage.getItem('cmnty_accent')||'violet';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var h=document.documentElement;h.setAttribute('data-theme',d?'dark':'light');h.classList.toggle('dark',d);h.setAttribute('data-accent',a);}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -113,8 +113,9 @@ export default function RootLayout({
   return (
     <html
       lang="id"
-      data-theme="light"
-      data-accent="green"
+      className="dark"
+      data-theme="dark"
+      data-accent="violet"
       suppressHydrationWarning
     >
       <head>

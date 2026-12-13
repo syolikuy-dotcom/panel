@@ -7,7 +7,7 @@ import {
   Activity,
   CalendarClock,
   FolderOpen,
-  KeyRound,
+  MessageSquare,
   Power,
   RefreshCw,
   Search,
@@ -32,7 +32,6 @@ const CATEGORY_TABS: { id: 'all' | AuditLogCategory; label: string }[] = [
   { id: 'schedule', label: 'Jadwal' },
   { id: 'settings', label: 'Pengaturan' },
   { id: 'console', label: 'Console' },
-  { id: 'api', label: 'API' },
 ];
 
 function getCategoryIcon(cat: AuditLogCategory) {
@@ -47,8 +46,8 @@ function getCategoryIcon(cat: AuditLogCategory) {
       return Settings;
     case 'console':
       return Terminal;
-    case 'api':
-      return KeyRound;
+    case 'chat':
+      return MessageSquare;
     default:
       return Activity;
   }
@@ -62,7 +61,7 @@ function getCategoryTileBg(cat: AuditLogCategory): string {
       return 'bg-[var(--yellow)] text-[#241a00]';
     case 'schedule':
       return 'bg-[var(--sky)] text-[#0b2438]';
-    case 'api':
+    case 'chat':
       return 'bg-[var(--pink)] text-[#360c20]';
     default:
       return 'bg-[var(--card2)] text-[var(--text)]';
@@ -140,7 +139,7 @@ export default function ServerActivityTab({ serverId }: ServerActivityTabProps) 
       {/* Filter Toolbar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div
-          className="flex items-center gap-2 overflow-x-auto pb-1"
+          className="flex items-center gap-2 overflow-x-auto zh-no-scrollbar pb-1"
           role="group"
           aria-label="Filter kategori log aktivitas"
         >
@@ -156,8 +155,8 @@ export default function ServerActivityTab({ serverId }: ServerActivityTabProps) 
           ))}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="zh-search !h-10 flex-1 sm:w-56">
+        <div className="flex items-center gap-2 min-w-0 shrink-0">
+          <div className="zh-search !h-10 flex-1 min-w-0 sm:w-56">
             <Search className="w-3.5 h-3.5 text-[var(--dim)] shrink-0" />
             <input
               type="text"

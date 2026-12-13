@@ -281,3 +281,28 @@ export function ZhIconBrandLogo({ className = 'w-7 h-7' }: ZhIconProps) {
   );
 }
 
+export function ZhIconChat({ className = 'w-5 h-5' }: ZhIconProps) {
+  return (
+    <svg {...baseSvgProps} className={className}>
+      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+      <path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01" strokeWidth={2.6} />
+    </svg>
+  );
+}
+
+export function ZhIconPin({ className = 'w-4 h-4' }: ZhIconProps) {
+  return (
+    <svg {...baseSvgProps} className={className}>
+      <path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+    </svg>
+  );
+}
+
+export function ZhIconSend({ className = 'w-4 h-4' }: ZhIconProps) {
+  return (
+    <svg {...baseSvgProps} className={className}>
+      <path d="M22 2L11 13" />
+      <path d="M22 2l-7 20-4-9-9-4 20-7z" />
+    </svg>
+  );
+}

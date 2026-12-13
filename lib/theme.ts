@@ -40,11 +40,11 @@ function getThemeSnapshot(): ThemeMode {
     }
   } catch {
   }
-  return 'light';
+  return 'dark';
 }
 
 function getThemeServerSnapshot(): ThemeMode {
-  return 'light';
+  return 'dark';
 }
 
 export function saveThemeMode(nextMode: ThemeMode): void {
@@ -113,11 +113,11 @@ function getAccentSnapshot(): AccentColor {
     }
   } catch {
   }
-  return 'green';
+  return 'violet';
 }
 
 function getAccentServerSnapshot(): AccentColor {
-  return 'green';
+  return 'violet';
 }
 
 export function saveAccentColor(nextAccent: AccentColor): void {

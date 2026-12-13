@@ -228,8 +228,8 @@ export default function ServersDashboardView() {
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5 shrink-0">
-            <div className="zh-hero-pill min-w-[92px]">
+          <div className="grid grid-cols-3 gap-2 sm:gap-2.5 w-full lg:w-auto shrink-0">
+            <div className="zh-hero-pill min-w-0 sm:min-w-[92px]">
               <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#5f5439]">
                 Aktif
               </div>
@@ -242,7 +242,7 @@ export default function ServersDashboardView() {
               </div>
             </div>
 
-            <div className="zh-hero-pill min-w-[92px]">
+            <div className="zh-hero-pill min-w-0 sm:min-w-[92px]">
               <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#5f5439]">
                 CPU
               </div>
@@ -254,7 +254,7 @@ export default function ServersDashboardView() {
               </div>
             </div>
 
-            <div className="zh-hero-pill min-w-[92px]">
+            <div className="zh-hero-pill min-w-0 sm:min-w-[92px]">
               <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#5f5439]">
                 Memori
               </div>
@@ -319,7 +319,7 @@ export default function ServersDashboardView() {
               />
             </div>
 
-            <div className="zh-seg overflow-x-auto max-w-full" role="group" aria-label="Filter runtime server">
+            <div className="zh-seg overflow-x-auto zh-no-scrollbar max-w-full" role="group" aria-label="Filter runtime server">
               {(['all', 'nodejs', 'python'] as const).map((item) => (
                 <button
                   key={item}
@@ -370,7 +370,7 @@ export default function ServersDashboardView() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter status server">
+        <div className="flex items-center gap-2 overflow-x-auto zh-no-scrollbar pb-1" role="group" aria-label="Filter status server">
           {(
             [
               { id: 'all', label: 'Semua Status' },

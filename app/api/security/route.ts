@@ -2,61 +2,44 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import {
   attachSessionCookie,
-  generateApiKeySecret,
   signSessionToken,
-  toApiKeySummary,
   toPublicUser,
 } from '@/lib/auth';
 import {
   bumpUserTokenVersion,
-  countAllApiKeys,
-  countAllApplicationApiKeys,
-  createApiKeyRecord,
-  deleteUserApiKey,
   listAllServers,
   listAllUsers,
   listAuditLogs,
-  listUserApiKeys,
   recordAuditLog,
 } from '@/lib/db';
 import { requireAuth } from '@/lib/guards';
 import {
+  clearAllRateLimitBlocks,
   getClientIp,
   getSecurityRateLimitStats,
   listActiveRateLimitBlocks,
+  unblockRateLimitKey,
 } from '@/lib/rate-limit';
 import { getAbuseGuardSummary } from '@/lib/abuse-guard';
 import { unwrapTransportBody } from '@/lib/transport';
-import type { ApiKeyScope } from '@/lib/types';
-
-const createKeySchema = z.object({
-  action: z.literal('create_api_key'),
-  name: z.string().trim().min(2, 'Nama API key minimal 2 karakter.').max(50),
-  scopes: z
-    .array(
-      z.enum([
-        'servers:read',
-        'servers:write',
-        'files:write',
-        'schedules:write',
-      ])
-    )
-    .min(1, 'Pilih minimal satu scope akses.'),
-});
-
-const revokeKeySchema = z.object({
-  action: z.literal('revoke_api_key'),
-  keyId: z.string().trim().min(1),
-});
 
 const revokeSessionsSchema = z.object({
   action: z.literal('revoke_sessions'),
 });
 
+const unblockRateLimitSchema = z.object({
+  action: z.literal('unblock_rate_limit'),
+  key: z.string().trim().min(1, 'Key rate-limit wajib diisi.'),
+});
+
+const clearAllRateLimitsSchema = z.object({
+  action: z.literal('clear_all_rate_limits'),
+});
+
 const postSecuritySchema = z.discriminatedUnion('action', [
-  createKeySchema,
-  revokeKeySchema,
   revokeSessionsSchema,
+  unblockRateLimitSchema,
+  clearAllRateLimitsSchema,
 ]);
 
 export async function GET(req: NextRequest) {
@@ -64,7 +47,6 @@ export async function GET(req: NextRequest) {
   if (auth.error) return auth.error;
 
   const user = auth.user;
-  const apiKeys = listUserApiKeys(user.id).map(toApiKeySummary);
   const myLogs = listAuditLogs({ actorId: user.id, limit: 60 });
 
   const isAdmin = user.role === 'admin';
@@ -72,8 +54,6 @@ export async function GET(req: NextRequest) {
     ? {
         rateLimits: getSecurityRateLimitStats(),
         activeBlocks: listActiveRateLimitBlocks(),
-        totalApiKeys: countAllApiKeys(),
-        totalApplicationApiKeys: countAllApplicationApiKeys(),
         totalUsers: listAllUsers().length,
         totalServers: listAllServers().length,
         recentSystemLogs: listAuditLogs({ limit: 80 }),
@@ -84,7 +64,6 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     user: toPublicUser(user),
     tokenVersion: user.tokenVersion ?? 1,
-    apiKeys,
     logs: myLogs,
     adminOverview,
   });
@@ -130,52 +109,40 @@ export async function POST(req: NextRequest) {
       return res;
     }
 
-    if (data.action === 'create_api_key') {
-      const { rawKey, prefix, keyHash } = generateApiKeySecret('pltc');
-      const record = await createApiKeyRecord({
-        userId: auth.user.id,
-        name: data.name,
-        prefix,
-        keyHash,
-        keyType: 'pltc',
-        scopes: data.scopes as ApiKeyScope[],
-      });
-
-      await recordAuditLog({
-        actorId: auth.user.id,
-        actorEmail: auth.user.email,
-        actorName: auth.user.name,
-        category: 'security',
-        action: 'api_key.create',
-        detail: `Membuat API key "${record.name}" (${record.prefix}...)`,
-        ip,
-      });
-
+    if (auth.user.role !== 'admin') {
       return NextResponse.json(
-        {
-          apiKey: toApiKeySummary(record),
-          rawKey,
-        },
-        { status: 201 }
+        { error: 'Akses ditolak. Hanya administrator yang dapat mengelola blokir rate-limit.' },
+        { status: 403 }
       );
     }
 
-    const removed = await deleteUserApiKey(auth.user.id, data.keyId);
-    if (!removed) {
-      return NextResponse.json({ error: 'API key tidak ditemukan.' }, { status: 404 });
+    if (data.action === 'unblock_rate_limit') {
+      const removed = unblockRateLimitKey(data.key);
+      if (removed) {
+        await recordAuditLog({
+          actorId: auth.user.id,
+          actorEmail: auth.user.email,
+          actorName: auth.user.name,
+          category: 'admin',
+          action: 'rate_limit.unblock',
+          detail: `Membuka blokir rate-limit "${data.key}"`,
+          ip,
+        });
+      }
+      return NextResponse.json({ ok: true, removed });
     }
 
+    const cleared = clearAllRateLimitBlocks();
     await recordAuditLog({
       actorId: auth.user.id,
       actorEmail: auth.user.email,
       actorName: auth.user.name,
-      category: 'security',
-      action: 'api_key.revoke',
-      detail: `Mencabut API key "${removed.name}" (${removed.prefix}...)`,
+      category: 'admin',
+      action: 'rate_limit.clear_all',
+      detail: `Membersihkan ${cleared} blokir rate-limit aktif`,
       ip,
     });
-
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, cleared });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Gagal memproses aksi keamanan.';
     return NextResponse.json({ error: msg }, { status: 400 });

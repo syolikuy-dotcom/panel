@@ -786,6 +786,10 @@ export default function ServerSettingsTab({
               </select>
             </div>
           </div>
+
+          <p className="text-[11px] text-[var(--dim)] font-mono">
+            Batas maksimal per server: 1 GB (1024 MB) RAM · 35% CPU.
+          </p>
         </div>
 
         {/* Detail Server */}

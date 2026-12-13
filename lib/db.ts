@@ -2,15 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { hashPassword, verifyPassword } from './auth';
-import { emitDomainChanged, emitWorkspaceChanged } from './events';
+import { emitChatEvent, emitDomainChanged, emitWorkspaceChanged } from './events';
 import { ALL_SERVER_PERMISSIONS } from './permissions';
 import type {
-  ApiKeyRecord,
-  ApiKeyScope,
-  ApplicationApiKeyRecord,
-  ApplicationApiPermissions,
   AuditLogCategory,
   AuditLogEntry,
+  ChatMessageRecord,
+  ChatMessageReplyPreview,
+  ChatServerAttachment,
   ServerConfig,
   ServerPermission,
   ServerSchedule,
@@ -22,9 +21,9 @@ interface DatabaseState {
   users: UserRecord[];
   servers: ServerConfig[];
   schedules: ServerSchedule[];
-  apiKeys: ApiKeyRecord[];
-  applicationApiKeys: ApplicationApiKeyRecord[];
   auditLogs: AuditLogEntry[];
+  chatMessages: ChatMessageRecord[];
+  chatPinnedMessageId: string | null;
 }
 
 export const DATA_ROOT = process.env.PANEL_DATA_DIR?.trim()
@@ -34,24 +33,36 @@ const DB_PATH = path.join(DATA_ROOT, 'panel-db.json');
 export const SERVERS_ROOT = path.join(DATA_ROOT, 'servers');
 
 const MAX_AUDIT_LOGS = 600;
+const MAX_CHAT_MESSAGES = 300;
 
 const globalForDb = globalThis as unknown as {
   __nodalDbLock?: Promise<void>;
   __cmntyEnvAdminSig?: string;
   __cmntyLastGoodDb?: DatabaseState;
+  __cmntyDbCache?: { mtimeMs: number; state: DatabaseState };
 };
+
+function cloneChatMessage(m: ChatMessageRecord): ChatMessageRecord {
+  const reactions: Record<string, string[]> = {};
+  for (const [emoji, userIds] of Object.entries(m.reactions || {})) {
+    reactions[emoji] = Array.isArray(userIds) ? [...userIds] : [];
+  }
+  return {
+    ...m,
+    replyTo: m.replyTo ? { ...m.replyTo } : null,
+    attachment: m.attachment ? { ...m.attachment } : null,
+    reactions,
+  };
+}
 
 function cloneDatabaseState(state: DatabaseState): DatabaseState {
   return {
     users: state.users.map((u) => ({ ...u })),
     servers: state.servers.map((s) => ({ ...s })),
     schedules: state.schedules.map((sc) => ({ ...sc })),
-    apiKeys: state.apiKeys.map((k) => ({ ...k, scopes: [...k.scopes] })),
-    applicationApiKeys: state.applicationApiKeys.map((k) => ({
-      ...k,
-      permissions: { ...k.permissions },
-    })),
     auditLogs: state.auditLogs.map((a) => ({ ...a })),
+    chatMessages: state.chatMessages.map(cloneChatMessage),
+    chatPinnedMessageId: state.chatPinnedMessageId ?? null,
   };
 }
 
@@ -141,9 +152,9 @@ function emptyDatabaseState(): DatabaseState {
     users: [],
     servers: [],
     schedules: [],
-    apiKeys: [],
-    applicationApiKeys: [],
     auditLogs: [],
+    chatMessages: [],
+    chatPinnedMessageId: null,
   };
 }
 
@@ -160,9 +171,19 @@ function readDbSync(): DatabaseState {
     return initial;
   }
 
+  try {
+    const stat = fs.statSync(DB_PATH);
+    const cached = globalForDb.__cmntyDbCache;
+    if (cached && cached.mtimeMs === stat.mtimeMs) {
+      return cloneDatabaseState(cached.state);
+    }
+  } catch {
+  }
+
   let lastErr: unknown = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
+      const stat = fs.statSync(DB_PATH);
       const raw = fs.readFileSync(DB_PATH, 'utf8');
       const parsed = JSON.parse(raw) as Partial<DatabaseState> | null;
       if (!parsed || typeof parsed !== 'object') {
@@ -172,12 +193,20 @@ function readDbSync(): DatabaseState {
         users: Array.isArray(parsed.users) ? parsed.users : [],
         servers: Array.isArray(parsed.servers) ? parsed.servers : [],
         schedules: Array.isArray(parsed.schedules) ? parsed.schedules : [],
-        apiKeys: Array.isArray(parsed.apiKeys) ? parsed.apiKeys : [],
-        applicationApiKeys: Array.isArray(parsed.applicationApiKeys) ? parsed.applicationApiKeys : [],
         auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
+        chatMessages: Array.isArray(parsed.chatMessages) ? parsed.chatMessages : [],
+        chatPinnedMessageId:
+          typeof parsed.chatPinnedMessageId === 'string' ? parsed.chatPinnedMessageId : null,
       };
       syncEnvAdminOnState(state);
-      globalForDb.__cmntyLastGoodDb = cloneDatabaseState(state);
+      const snapshot = cloneDatabaseState(state);
+      let finalMtimeMs = stat.mtimeMs;
+      try {
+        finalMtimeMs = fs.statSync(DB_PATH).mtimeMs;
+      } catch {
+      }
+      globalForDb.__cmntyLastGoodDb = snapshot;
+      globalForDb.__cmntyDbCache = { mtimeMs: finalMtimeMs, state: cloneDatabaseState(snapshot) };
       return state;
     } catch (err) {
       lastErr = err;
@@ -196,7 +225,14 @@ function writeDbSync(state: DatabaseState): void {
   const tmpPath = `${DB_PATH}.${crypto.randomBytes(4).toString('hex')}.tmp`;
   fs.writeFileSync(tmpPath, JSON.stringify(state, null, 2), 'utf8');
   fs.renameSync(tmpPath, DB_PATH);
-  globalForDb.__cmntyLastGoodDb = cloneDatabaseState(state);
+  let mtimeMs = Date.now();
+  try {
+    mtimeMs = fs.statSync(DB_PATH).mtimeMs;
+  } catch {
+  }
+  const snapshot = cloneDatabaseState(state);
+  globalForDb.__cmntyLastGoodDb = snapshot;
+  globalForDb.__cmntyDbCache = { mtimeMs, state: cloneDatabaseState(snapshot) };
 }
 
 async function withWriteLock<T>(fn: () => T | Promise<T>): Promise<T> {
@@ -400,8 +436,6 @@ export async function deleteUserRecord(userId: string): Promise<void> {
       }
     }
     db.users = db.users.filter((u) => u.id !== userId);
-    db.apiKeys = db.apiKeys.filter((k) => k.userId !== userId);
-    db.applicationApiKeys = db.applicationApiKeys.filter((k) => k.createdByUserId !== userId);
     writeDbSync(db);
     emitWorkspaceChanged('user:delete');
   });
@@ -595,164 +629,176 @@ export async function deleteServerScheduleRecord(serverId: string, scheduleId: s
   });
 }
 
-// --- Client API Keys (PLTC) ---
-export function listUserApiKeys(userId: string): ApiKeyRecord[] {
-  return readDbSync()
-    .apiKeys.filter((k) => k.userId === userId)
-    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+// --- Global Chat ---
+function hydrateChatMessage(
+  msg: ChatMessageRecord,
+  userMap: Map<string, UserRecord>
+): ChatMessageRecord {
+  const author = userMap.get(msg.userId);
+  return {
+    ...cloneChatMessage(msg),
+    userName: author?.name || msg.userName,
+    userRole: author?.role || msg.userRole,
+  };
 }
 
-export function countAllApiKeys(): number {
-  return readDbSync().apiKeys.length;
+export function listChatMessages(limit = 160): {
+  messages: ChatMessageRecord[];
+  pinnedMessage: ChatMessageRecord | null;
+} {
+  const db = readDbSync();
+  const userMap = new Map(db.users.map((u) => [u.id, u]));
+  const total = db.chatMessages.length;
+  const start = Math.max(0, total - Math.max(1, limit));
+  const messages = db.chatMessages.slice(start).map((m) => hydrateChatMessage(m, userMap));
+  const pinnedRaw = db.chatPinnedMessageId
+    ? db.chatMessages.find((m) => m.id === db.chatPinnedMessageId) ?? null
+    : null;
+  return {
+    messages,
+    pinnedMessage: pinnedRaw ? hydrateChatMessage(pinnedRaw, userMap) : null,
+  };
 }
 
-export function findApiKeyByHash(keyHash: string): ApiKeyRecord | undefined {
-  return readDbSync().apiKeys.find((k) => k.keyHash === keyHash);
+export function getChatMessageById(messageId: string): ChatMessageRecord | undefined {
+  const db = readDbSync();
+  const found = db.chatMessages.find((m) => m.id === messageId);
+  if (!found) return undefined;
+  const userMap = new Map(db.users.map((u) => [u.id, u]));
+  return hydrateChatMessage(found, userMap);
 }
 
-export async function createApiKeyRecord(input: {
+export async function createChatMessage(input: {
   userId: string;
-  name: string;
-  prefix: string;
-  keyHash: string;
-  keyType?: 'pltc' | 'cmnty';
-  scopes: ApiKeyScope[];
-}): Promise<ApiKeyRecord> {
+  userName: string;
+  userRole: UserRole;
+  text: string;
+  replyTo?: ChatMessageReplyPreview | null;
+  attachment?: ChatServerAttachment | null;
+}): Promise<ChatMessageRecord> {
   return withWriteLock(() => {
     const db = readDbSync();
-    const userKeys = db.apiKeys.filter((k) => k.userId === input.userId);
-    if (userKeys.length >= 15) {
-      throw new Error('Maksimal 15 Client API key aktif per akun.');
-    }
-    const record: ApiKeyRecord = {
-      id: `key_${crypto.randomBytes(5).toString('hex')}`,
+    const record: ChatMessageRecord = {
+      id: `msg_${crypto.randomBytes(6).toString('hex')}`,
       userId: input.userId,
-      name: input.name,
-      prefix: input.prefix,
-      keyHash: input.keyHash,
-      keyType: input.keyType ?? (input.prefix.startsWith('cmnty_') ? 'cmnty' : 'pltc'),
-      scopes: Array.from(new Set(input.scopes)),
-      lastUsedAt: null,
+      userName: input.userName,
+      userRole: input.userRole,
+      text: input.text,
+      replyTo: input.replyTo ?? null,
+      attachment: input.attachment ?? null,
+      reactions: {},
+      editedAt: null,
       createdAt: new Date().toISOString(),
     };
-    db.apiKeys.push(record);
+    db.chatMessages.push(record);
+    if (db.chatMessages.length > MAX_CHAT_MESSAGES) {
+      db.chatMessages = db.chatMessages.slice(db.chatMessages.length - MAX_CHAT_MESSAGES);
+      if (
+        db.chatPinnedMessageId &&
+        !db.chatMessages.some((m) => m.id === db.chatPinnedMessageId)
+      ) {
+        db.chatPinnedMessageId = null;
+      }
+    }
     writeDbSync(db);
-    emitDomainChanged({ scope: 'security', domain: 'api_keys' });
-    emitDomainChanged({ scope: 'admin', domain: 'app_keys' });
+    emitChatEvent({ type: 'message', message: cloneChatMessage(record) });
     return record;
   });
 }
 
-export async function deleteUserApiKey(userId: string, keyId: string): Promise<ApiKeyRecord | null> {
+export async function editChatMessage(
+  messageId: string,
+  nextText: string
+): Promise<ChatMessageRecord | null> {
   return withWriteLock(() => {
     const db = readDbSync();
-    const target = db.apiKeys.find((k) => k.userId === userId && k.id === keyId);
-    if (!target) return null;
-    db.apiKeys = db.apiKeys.filter((k) => k.id !== target.id);
-    writeDbSync(db);
-    emitDomainChanged({ scope: 'security', domain: 'api_keys' });
-    emitDomainChanged({ scope: 'admin', domain: 'app_keys' });
-    return target;
-  });
-}
-
-export function touchApiKeyLastUsed(keyId: string): void {
-  const db = readDbSync();
-  const idx = db.apiKeys.findIndex((k) => k.id === keyId);
-  if (idx === -1) return;
-  const current = db.apiKeys[idx];
-  const nowMs = Date.now();
-  const lastMs = current.lastUsedAt ? Date.parse(current.lastUsedAt) : 0;
-  if (nowMs - lastMs < 60_000) return;
-  void withWriteLock(() => {
-    const fresh = readDbSync();
-    const targetIdx = fresh.apiKeys.findIndex((k) => k.id === keyId);
-    if (targetIdx !== -1) {
-      fresh.apiKeys[targetIdx] = {
-        ...fresh.apiKeys[targetIdx],
-        lastUsedAt: new Date(nowMs).toISOString(),
-      };
-      writeDbSync(fresh);
-    }
-  });
-}
-
-// --- Application API Keys (PLTA, Admin-Only) ---
-export function listAllApplicationApiKeys(): ApplicationApiKeyRecord[] {
-  return readDbSync()
-    .applicationApiKeys.slice()
-    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-}
-
-export function countAllApplicationApiKeys(): number {
-  return readDbSync().applicationApiKeys.length;
-}
-
-export function findApplicationApiKeyByHash(keyHash: string): ApplicationApiKeyRecord | undefined {
-  return readDbSync().applicationApiKeys.find((k) => k.keyHash === keyHash);
-}
-
-export async function createApplicationApiKeyRecord(input: {
-  createdByUserId: string;
-  memo: string;
-  prefix: string;
-  keyHash: string;
-  permissions: ApplicationApiPermissions;
-}): Promise<ApplicationApiKeyRecord> {
-  return withWriteLock(() => {
-    const db = readDbSync();
-    if (db.applicationApiKeys.length >= 25) {
-      throw new Error('Maksimal 25 Application API key aktif pada panel.');
-    }
-    const record: ApplicationApiKeyRecord = {
-      id: `appkey_${crypto.randomBytes(5).toString('hex')}`,
-      createdByUserId: input.createdByUserId,
-      memo: input.memo,
-      prefix: input.prefix,
-      keyHash: input.keyHash,
-      permissions: { ...input.permissions },
-      lastUsedAt: null,
-      createdAt: new Date().toISOString(),
+    const idx = db.chatMessages.findIndex((m) => m.id === messageId);
+    if (idx === -1) return null;
+    const updated: ChatMessageRecord = {
+      ...db.chatMessages[idx],
+      text: nextText,
+      editedAt: new Date().toISOString(),
     };
-    db.applicationApiKeys.push(record);
+    db.chatMessages[idx] = updated;
     writeDbSync(db);
-    emitDomainChanged({ scope: 'admin', domain: 'app_keys' });
-    return record;
+    const userMap = new Map(db.users.map((u) => [u.id, u]));
+    const hydrated = hydrateChatMessage(updated, userMap);
+    emitChatEvent({ type: 'update', message: hydrated });
+    return hydrated;
   });
 }
 
-export async function deleteApplicationApiKeyRecord(
-  keyId: string
-): Promise<ApplicationApiKeyRecord | null> {
+export async function deleteChatMessage(messageId: string): Promise<ChatMessageRecord | null> {
   return withWriteLock(() => {
     const db = readDbSync();
-    const target = db.applicationApiKeys.find((k) => k.id === keyId);
+    const target = db.chatMessages.find((m) => m.id === messageId);
     if (!target) return null;
-    db.applicationApiKeys = db.applicationApiKeys.filter((k) => k.id !== keyId);
+    db.chatMessages = db.chatMessages.filter((m) => m.id !== messageId);
+    const wasPinned = db.chatPinnedMessageId === messageId;
+    if (wasPinned) {
+      db.chatPinnedMessageId = null;
+    }
     writeDbSync(db);
-    emitDomainChanged({ scope: 'admin', domain: 'app_keys' });
+    emitChatEvent({ type: 'delete', messageId });
+    if (wasPinned) {
+      emitChatEvent({ type: 'pin', pinnedMessage: null });
+    }
     return target;
   });
 }
 
-export function touchApplicationApiKeyLastUsed(keyId: string): void {
-  const db = readDbSync();
-  const idx = db.applicationApiKeys.findIndex((k) => k.id === keyId);
-  if (idx === -1) return;
-  const current = db.applicationApiKeys[idx];
-  const nowMs = Date.now();
-  const lastMs = current.lastUsedAt ? Date.parse(current.lastUsedAt) : 0;
-  if (nowMs - lastMs < 60_000) return;
-  void withWriteLock(() => {
-    const fresh = readDbSync();
-    const targetIdx = fresh.applicationApiKeys.findIndex((k) => k.id === keyId);
-    if (targetIdx !== -1) {
-      fresh.applicationApiKeys[targetIdx] = {
-        ...fresh.applicationApiKeys[targetIdx],
-        lastUsedAt: new Date(nowMs).toISOString(),
-      };
-      writeDbSync(fresh);
+export async function toggleChatReaction(
+  messageId: string,
+  emoji: string,
+  userId: string
+): Promise<ChatMessageRecord | null> {
+  return withWriteLock(() => {
+    const db = readDbSync();
+    const idx = db.chatMessages.findIndex((m) => m.id === messageId);
+    if (idx === -1) return null;
+    const current = cloneChatMessage(db.chatMessages[idx]);
+    const existingList = Array.isArray(current.reactions[emoji]) ? current.reactions[emoji] : [];
+    const hasReacted = existingList.includes(userId);
+    const nextList = hasReacted
+      ? existingList.filter((id) => id !== userId)
+      : [...existingList, userId];
+
+    if (nextList.length === 0) {
+      delete current.reactions[emoji];
+    } else {
+      current.reactions[emoji] = nextList;
     }
+
+    db.chatMessages[idx] = current;
+    writeDbSync(db);
+    const userMap = new Map(db.users.map((u) => [u.id, u]));
+    const hydrated = hydrateChatMessage(current, userMap);
+    emitChatEvent({ type: 'update', message: hydrated });
+    return hydrated;
+  });
+}
+
+export async function setChatPinnedMessage(
+  messageId: string | null
+): Promise<ChatMessageRecord | null> {
+  return withWriteLock(() => {
+    const db = readDbSync();
+    const userMap = new Map(db.users.map((u) => [u.id, u]));
+    if (!messageId) {
+      db.chatPinnedMessageId = null;
+      writeDbSync(db);
+      emitChatEvent({ type: 'pin', pinnedMessage: null });
+      return null;
+    }
+    const target = db.chatMessages.find((m) => m.id === messageId);
+    if (!target) {
+      throw new Error('Pesan tidak ditemukan.');
+    }
+    db.chatPinnedMessageId = target.id;
+    writeDbSync(db);
+    const hydrated = hydrateChatMessage(target, userMap);
+    emitChatEvent({ type: 'pin', pinnedMessage: hydrated });
+    return hydrated;
   });
 }
 

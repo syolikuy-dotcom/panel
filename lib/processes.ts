@@ -26,6 +26,7 @@ import {
   MAX_PROCESSES_PER_SERVER,
   MAX_SERVER_DISK_BYTES,
   getWorkspaceDiskUsageBytes,
+  isLegitimateBuildOrPackageCommand,
   recordAbuseIncident,
   scanPackageJsonForAbuse,
   scanRequirementsForAbuse,
@@ -78,6 +79,7 @@ interface ManagedProcess {
   abuseKilled: boolean;
   cpuOverLimitMs: number;
   netFloodStreakMs: number;
+  pidOverLimitTicks: number;
   lastDiskCheckAtMs: number;
   throttledPaused: boolean;
   throttleResumeTimer: ReturnType<typeof setTimeout> | null;
@@ -163,6 +165,7 @@ function getOrCreateState(serverId: string): ManagedProcess {
       abuseKilled: false,
       cpuOverLimitMs: 0,
       netFloodStreakMs: 0,
+      pidOverLimitTicks: 0,
       lastDiskCheckAtMs: 0,
       throttledPaused: false,
       throttleResumeTimer: null,
@@ -193,7 +196,12 @@ const path = require('path');
 
 const sockPath = process.env.CMNTY_NET_SOCK;
 const scriptPath = process.argv[1] || '';
-const isPackageRunner = /(?:^|[\\/\\\\])(?:npm|npx)-cli\\.js$|(?:^|[\\/\\\\])(?:yarn|pnpm)\\.(?:c?js|mjs)$/i.test(scriptPath);
+const isInstallPhase =
+  process.env.CMNTY_INSTALL_PHASE === '1' ||
+  Boolean(process.env.npm_execpath || process.env.npm_lifecycle_event);
+const isPackageRunner =
+  isInstallPhase ||
+  /(?:^|[\\/\\\\])(?:npm|npx|corepack)-cli\\.js$|(?:^|[\\/\\\\])(?:yarn|pnpm|esbuild|tsc|next|vite|webpack|rollup)\\.(?:c?js|mjs)$|(?:^|[\\/\\\\])(?:node_modules|prebuild-install|node-gyp)[\\/\\\\]/i.test(scriptPath);
 const BLOCKED_METADATA = new Set(${BLOCKED_METADATA_JSON});
 const FORBIDDEN_BINS = new Set(${FORBIDDEN_BINARIES_JSON});
 const MAX_UDP_PPS = ${MAX_OUTBOUND_UDP_PPS};
@@ -368,17 +376,8 @@ if (sockPath) {
       } catch {}
 
       try {
+        const LEGIT_SPAWN_RX = /(?:^|[\\/\\\\\\s])(?:npm|npx|pnpm|yarn|esbuild|swc|tsc|tsx|next|vite|webpack|rollup|node-gyp|prebuild-install|cmake|make|gcc|g\\+\\+|python3?|pip3?|git)(?:$|[\\.\\s])/i;
         function validateChildExec(cmd, argsList) {
-          const now = Date.now();
-          if (now - spawnWindowStart > 5000) {
-            spawnWindowStart = now;
-            spawnsInWindow = 0;
-          }
-          spawnsInWindow += 1;
-          if (spawnsInWindow > 15) {
-            sendAbuseAlert('fork_bomb', 'Terlalu banyak spawn child process dalam 5 detik (>15).', 'critical');
-            throw new Error('Spawn rate limit exceeded (anti fork-bomb guard).');
-          }
           const rawCmd = typeof cmd === 'string' ? cmd : '';
           const binName = path.basename(rawCmd.trim().split(/\\s+/)[0] || '').toLowerCase();
           const joinedArgs = Array.isArray(argsList) ? argsList.join(' ') : '';
@@ -390,6 +389,21 @@ if (sockPath) {
           if (/(\\/dev\\/(?:tcp|udp)\\/|:\\(\\)\\s*\\{|\\b(?:curl|wget)\\b[^\\n|]{1,180}\\|\\s*(?:sh|bash)\\b|\\b(?:hping3|slowloris|xmrig|masscan|nmap)\\b)/i.test(fullText)) {
             sendAbuseAlert('reverse_shell', 'Perintah shell berbahaya terdeteksi saat spawn: ' + fullText.slice(0, 80), 'critical');
             throw new Error('Eksekusi perintah diblokir oleh kebijakan anti-abuse host.');
+          }
+          if (LEGIT_SPAWN_RX.test(fullText)) {
+            return;
+          }
+          const now = Date.now();
+          if (now - spawnWindowStart > 5000) {
+            spawnWindowStart = now;
+            spawnsInWindow = 0;
+          }
+          spawnsInWindow += 1;
+          if (spawnsInWindow > 90) {
+            sendAbuseAlert('fork_bomb', 'Terlalu banyak spawn child process dalam 5 detik (>90).', 'critical');
+            throw new Error('Spawn rate limit exceeded (anti fork-bomb guard).');
+          } else if (spawnsInWindow === 46) {
+            sendAbuseAlert('fork_bomb', 'Peringatan spawn child process tinggi (' + spawnsInWindow + ' dalam 5 detik).', 'warning');
           }
         }
 
@@ -519,7 +533,7 @@ if (sockPath) {
           sendAbuseAlert('network_flood', 'Koneksi SMTP outbound port 25 diblokir ke ' + host, 'warning');
           throw new Error('Koneksi keluar SMTP port 25 diblokir.');
         }
-        if (!isLoopbackHost(host)) {
+        if (!isLoopbackHost(host) && !isPackageRunner) {
           if (trackedSockets.size >= MAX_CONCURRENT_SOCKS) {
             sendAbuseAlert('network_flood', 'Melebihi batas socket outbound bersamaan (' + MAX_CONCURRENT_SOCKS + ').', 'critical');
             throw new Error('Batas koneksi socket keluar terlampaui.');
@@ -611,9 +625,16 @@ if (sockPath) {
 
 const PYTHON_SITECUSTOMIZE_SOURCE = `import json
 import os
+import sys as _cmnty_sys
 import time as _cmnty_time
 
 _sock_path = os.environ.get("CMNTY_NET_SOCK")
+_argv0 = str((_cmnty_sys.argv[0] if getattr(_cmnty_sys, "argv", None) else "") or "").lower()
+_is_pkg_runner = (
+    os.environ.get("CMNTY_INSTALL_PHASE") == "1"
+    or any(k.startswith("PIP_") for k in os.environ)
+    or any(tok in _argv0 for tok in ("pip", "venv", "ensurepip", "wheel", "setuptools", "uvicorn", "gunicorn"))
+)
 _BLOCKED_METADATA = set(${BLOCKED_METADATA_JSON})
 _FORBIDDEN_BINS = set(${FORBIDDEN_BINARIES_JSON})
 _MAX_UDP_PPS = ${MAX_OUTBOUND_UDP_PPS}
@@ -732,7 +753,7 @@ if _sock_path:
                     if _udp_win_count > _MAX_UDP_PPS:
                         _send_abuse_alert("network_flood", f"UDP flood terdeteksi ({_udp_win_count} pkt/s).", "critical")
                         raise PermissionError("Batas paket UDP keluar terlampaui (anti-DDoS guard).")
-                elif not _is_loopback(host):
+                elif not _is_loopback(host) and not _is_pkg_runner:
                     if now - _tcp_win_start >= 1.0:
                         _tcp_win_start = now
                         _tcp_win_count = 0
@@ -829,15 +850,6 @@ if _sock_path:
 
             def _guard_py_exec(cmd_text, cmd_args=None):
                 global _spawn_win_start, _spawn_win_count
-                now = _cmnty_time.time()
-                with _net_lock:
-                    if now - _spawn_win_start > 5.0:
-                        _spawn_win_start = now
-                        _spawn_win_count = 0
-                    _spawn_win_count += 1
-                    if _spawn_win_count > 15:
-                        _send_abuse_alert("fork_bomb", "Spawn subprocess Python berlebihan (>15/5s).", "critical")
-                        raise PermissionError("Batas spawn subprocess terlampaui.")
                 cmd_str = " ".join([str(x) for x in cmd_args]) if isinstance(cmd_args, (list, tuple)) else str(cmd_text or "")
                 first = (cmd_args[0] if isinstance(cmd_args, (list, tuple)) and cmd_args else cmd_str.split(" ")[0] if cmd_str else "")
                 bin_name = os.path.basename(str(first)).lower()
@@ -845,9 +857,22 @@ if _sock_path:
                     _send_abuse_alert("ddos_tool", f"Binary terlarang diblokir: {bin_name}", "critical")
                     raise PermissionError(f"Binary {bin_name} diblokir oleh kebijakan keamanan host.")
                 low = cmd_str.lower()
-                if "/dev/tcp/" in low or "/dev/udp/" in low or ":(){" in low or "curl" in low and "| sh" in low or "curl" in low and "| bash" in low:
+                if "/dev/tcp/" in low or "/dev/udp/" in low or ":(){" in low or ("curl" in low and "| sh" in low) or ("curl" in low and "| bash" in low):
                     _send_abuse_alert("reverse_shell", "Pola shell berbahaya diblokir di subprocess.", "critical")
                     raise PermissionError("Perintah diblokir oleh kebijakan keamanan host.")
+                if _is_pkg_runner or bin_name in ("pip", "pip3", "python", "python3", "npm", "npx", "node", "esbuild", "gcc", "g++", "cc", "make", "cmake", "git", "rustc", "cargo"):
+                    return
+                now = _cmnty_time.time()
+                with _net_lock:
+                    if now - _spawn_win_start > 5.0:
+                        _spawn_win_start = now
+                        _spawn_win_count = 0
+                    _spawn_win_count += 1
+                    if _spawn_win_count > 90:
+                        _send_abuse_alert("fork_bomb", "Spawn subprocess Python berlebihan (>90/5s).", "critical")
+                        raise PermissionError("Batas spawn subprocess terlampaui.")
+                    elif _spawn_win_count == 46:
+                        _send_abuse_alert("fork_bomb", "Peringatan spawn subprocess Python tinggi (>45/5s).", "warning")
 
             _orig_popen_init = _subprocess.Popen.__init__
             def _cmnty_popen_init(self, args, *pargs, **kwargs):
@@ -1084,6 +1109,7 @@ export function clearServerAbuseStrikes(serverId: string): void {
   state.abuseKilled = false;
   state.cpuOverLimitMs = 0;
   state.netFloodStreakMs = 0;
+  state.pidOverLimitTicks = 0;
 }
 
 export function getServerAbuseStrikeCount(serverId: string): number {
@@ -1181,6 +1207,7 @@ function ensureResourceWatchdog(): void {
   if (globalForPm.__nodalWatchdogTimer) return;
   const timer = setInterval(() => {
     const map = getProcessMap();
+    if (map.size === 0) return;
     for (const state of map.values()) {
       const isActive =
         state.status === 'running' ||
@@ -1191,7 +1218,7 @@ function ensureResourceWatchdog(): void {
         readLinuxProcStats(state);
       }
     }
-  }, 500);
+  }, 750);
   if (timer.unref) timer.unref();
   globalForPm.__nodalWatchdogTimer = timer;
 }
@@ -1491,16 +1518,38 @@ function readLinuxProcStats(state: ManagedProcess): { cpuPercent: number; memory
 
   try {
     const pids = collectProcessGroupPids(state.pid);
-    const maxPids =
-      state.status === 'installing' ? MAX_INSTALL_PROCESSES_PER_SERVER : MAX_PROCESSES_PER_SERVER;
+    const detectInstallOrBuild = (): boolean => {
+      if (state.status === 'installing' || Boolean(state.installChild)) {
+        return true;
+      }
+      for (const pid of pids) {
+        try {
+          const cmdRaw = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8');
+          if (isLegitimateBuildOrPackageCommand(cmdRaw)) {
+            return true;
+          }
+        } catch {
+        }
+      }
+      return false;
+    };
+    const isInstallingOrBuilding = detectInstallOrBuild();
+    const maxPids = isInstallingOrBuilding
+      ? MAX_INSTALL_PROCESSES_PER_SERVER
+      : MAX_PROCESSES_PER_SERVER;
     if (pids.length > maxPids && !state.abuseKilled && !state.manualStop) {
-      void handleAbuseViolation(
-        state.serverId,
-        'fork_bomb',
-        `Jumlah proses melebihi batas aman (${pids.length}/${maxPids} PID).`,
-        { killImmediately: true, autoSuspend: true }
-      );
-      return { cpuPercent: state.cpuPercent, memoryMb: state.memoryMb };
+      state.pidOverLimitTicks += 1;
+      if (pids.length > maxPids * 1.5 || state.pidOverLimitTicks >= 3) {
+        void handleAbuseViolation(
+          state.serverId,
+          'fork_bomb',
+          `Jumlah proses melebihi batas aman (${pids.length}/${maxPids} PID).`,
+          { killImmediately: true, autoSuspend: true }
+        );
+        return { cpuPercent: state.cpuPercent, memoryMb: state.memoryMb };
+      }
+    } else {
+      state.pidOverLimitTicks = 0;
     }
 
     let totalRssKb = 0;
@@ -1555,7 +1604,12 @@ function readLinuxProcStats(state: ManagedProcess): { cpuPercent: number; memory
     state.memoryMb = memoryMb;
 
     const server = getServerById(state.serverId);
-    if (server && memoryMb > server.memoryLimitMb && state.child && !state.oomKilled) {
+    const effectiveMemLimitMb = server
+      ? isInstallingOrBuilding
+        ? Math.round(server.memoryLimitMb * 1.25)
+        : server.memoryLimitMb
+      : 0;
+    if (server && effectiveMemLimitMb > 0 && memoryMb > effectiveMemLimitMb && state.child && !state.oomKilled) {
       state.oomKilled = true;
       state.status = 'stopping';
       clearThrottleTimerAndResume(state);
@@ -1569,8 +1623,8 @@ function readLinuxProcStats(state: ManagedProcess): { cpuPercent: number; memory
       return { cpuPercent, memoryMb };
     }
 
-    // Outbound network bandwidth flood guard
-    if (!state.abuseKilled && !state.manualStop) {
+    // Outbound network bandwidth flood guard (exempt package downloads during install)
+    if (!state.abuseKilled && !state.manualStop && !isInstallingOrBuilding) {
       const netRates = sampleNetworkRates(state.networkState, now);
       if (netRates.txBytesPerSec >= BURST_OUTBOUND_TX_BYTES_PER_SEC) {
         const mbps = (netRates.txBytesPerSec / (1024 * 1024)).toFixed(1);
@@ -1599,19 +1653,23 @@ function readLinuxProcStats(state: ManagedProcess): { cpuPercent: number; memory
       }
     }
 
-    // CPU quota duty-cycle throttling + sustained CPU abuse protection
+    // Smart CPU quota duty-cycle throttling + sustained CPU abuse protection
+    // Never throttle or strike during dependency installation, build compilation, or 20s startup warmup
+    const inStartupGrace = state.startedAtMs !== null && now - state.startedAtMs < 20_000;
     if (
       server &&
       server.cpuLimitPercent > 0 &&
       state.status === 'running' &&
+      !isInstallingOrBuilding &&
+      !inStartupGrace &&
       state.child &&
       state.pid &&
       !state.abuseKilled &&
       !state.manualStop
     ) {
-      if (cpuPercent > server.cpuLimitPercent * 1.1 && !state.throttledPaused && process.platform !== 'win32') {
-        const pauseRatio = Math.min(0.75, Math.max(0.2, 1 - server.cpuLimitPercent / Math.max(1, cpuPercent)));
-        const pauseMs = Math.round(pauseRatio * 450);
+      if (cpuPercent > server.cpuLimitPercent * 1.25 && !state.throttledPaused && process.platform !== 'win32') {
+        const pauseRatio = Math.min(0.65, Math.max(0.18, 1 - server.cpuLimitPercent / Math.max(1, cpuPercent)));
+        const pauseMs = Math.round(pauseRatio * 400);
         try {
           process.kill(-state.pid, 'SIGSTOP');
           state.throttledPaused = true;
@@ -1635,10 +1693,12 @@ function readLinuxProcStats(state: ManagedProcess): { cpuPercent: number; memory
         }
       }
 
-      if (cpuPercent > server.cpuLimitPercent * 1.35) {
+      const sustainedCpuThreshold = Math.max(70, server.cpuLimitPercent * 2);
+      const extremeCpuThreshold = Math.max(140, server.cpuLimitPercent * 4);
+      if (cpuPercent > sustainedCpuThreshold) {
         state.cpuOverLimitMs += elapsedMs;
-        const extremeCpu = cpuPercent > server.cpuLimitPercent * 2.5 && state.cpuOverLimitMs >= 6000;
-        if (extremeCpu || state.cpuOverLimitMs >= 18000) {
+        const extremeCpu = cpuPercent > extremeCpuThreshold && state.cpuOverLimitMs >= 20_000;
+        if (extremeCpu || state.cpuOverLimitMs >= 45_000) {
           const recentCount = state.abuseStrikeTimestamps.filter((ts) => now - ts < 15 * 60_000).length;
           void handleAbuseViolation(
             state.serverId,
@@ -1648,9 +1708,12 @@ function readLinuxProcStats(state: ManagedProcess): { cpuPercent: number; memory
           );
           return { cpuPercent, memoryMb };
         }
-      } else if (cpuPercent <= server.cpuLimitPercent * 1.05) {
+      } else if (cpuPercent <= server.cpuLimitPercent * 1.15) {
         state.cpuOverLimitMs = Math.max(0, state.cpuOverLimitMs - elapsedMs * 2);
       }
+    } else if (isInstallingOrBuilding || inStartupGrace) {
+      clearThrottleTimerAndResume(state);
+      state.cpuOverLimitMs = 0;
     }
 
     // Periodic disk quota check (every 30s)
@@ -1741,7 +1804,8 @@ export function subscribeConsole(
 
 function buildSafeEnv(
   serverId: string,
-  netMonitor?: { sockPath: string }
+  netMonitor?: { sockPath: string },
+  options?: { isInstall?: boolean }
 ): NodeJS.ProcessEnv {
   const server = getServerById(serverId);
   if (!server) {
@@ -1751,7 +1815,9 @@ function buildSafeEnv(
   const cwd = ensureServerDir(serverId);
   const diskEnv = readServerDotEnv(serverId);
   const existingNodeOpts = diskEnv.NODE_OPTIONS ? `${diskEnv.NODE_OPTIONS} ` : '';
-  const safeV8HeapMb = Math.max(128, Math.floor(server.memoryLimitMb * 0.8));
+  const safeV8HeapMb = options?.isInstall
+    ? Math.min(768, Math.max(384, server.memoryLimitMb))
+    : Math.max(128, Math.floor(server.memoryLimitMb * 0.72));
   let nodeOptions =
     server.runtime === 'nodejs' && !existingNodeOpts.includes('--max-old-space-size')
       ? `${existingNodeOpts}--max-old-space-size=${safeV8HeapMb}`.trim()
@@ -1824,6 +1890,7 @@ function buildSafeEnv(
     OPENBLAS_NUM_THREADS: '1',
     MKL_NUM_THREADS: '1',
     GOMAXPROCS: String(cpuCoresShare),
+    ...(options?.isInstall ? { CMNTY_INSTALL_PHASE: '1' } : {}),
     ...(nodeOptions ? { NODE_OPTIONS: nodeOptions } : {}),
     ...(pythonPath ? { PYTHONPATH: pythonPath } : {}),
     ...(netMonitor
@@ -1869,7 +1936,7 @@ function runProcessCommand(
   return new Promise<void>((resolve, reject) => {
     const child = spawn(executable, args, {
       cwd,
-      env: buildSafeEnv(serverId, netMonitor),
+      env: buildSafeEnv(serverId, netMonitor, { isInstall: true }),
       shell: false,
       detached: process.platform !== 'win32',
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -1976,7 +2043,8 @@ async function ensureServerDependencies(server: ServerConfig, cwd: string): Prom
 
   const diskBytes = getWorkspaceDiskUsageBytes(cwd);
   if (diskBytes >= MAX_SERVER_DISK_BYTES) {
-    throw new Error('Kuota penyimpanan workspace server (2 GiB) telah penuh. Hapus file lama sebelum memasang dependensi.');
+    const maxDiskMb = Math.round(MAX_SERVER_DISK_BYTES / (1024 * 1024));
+    throw new Error(`Kuota penyimpanan workspace server (${maxDiskMb} MiB) telah penuh. Hapus file lama sebelum memasang dependensi.`);
   }
 
   if (server.runtime === 'nodejs') {
@@ -2490,6 +2558,7 @@ export async function startServerProcess(serverId: string): Promise<ServerRuntim
   state.abuseKilled = false;
   state.cpuOverLimitMs = 0;
   state.netFloodStreakMs = 0;
+  state.pidOverLimitTicks = 0;
   state.lastDiskCheckAtMs = 0;
   clearThrottleTimerAndResume(state);
   state.exitCode = null;
@@ -2521,8 +2590,9 @@ export async function startServerProcess(serverId: string): Promise<ServerRuntim
 
     const diskUsage = getWorkspaceDiskUsageBytes(cwd);
     if (diskUsage > MAX_SERVER_DISK_BYTES) {
+      const maxDiskMb = Math.round(MAX_SERVER_DISK_BYTES / (1024 * 1024));
       throw new Error(
-        `Kuota penyimpanan server (2 GiB) terlampaui (${Math.round(diskUsage / (1024 * 1024))} MiB). Hapus file besar terlebih dahulu.`
+        `Kuota penyimpanan server (${maxDiskMb} MiB) terlampaui (${Math.round(diskUsage / (1024 * 1024))} MiB). Hapus file besar terlebih dahulu.`
       );
     }
 
@@ -3176,7 +3246,14 @@ export function getHostInfo(): HostInfo {
   });
 
   const totalCpuPercent = Math.max(100, cpuCores * 100);
-  const osReserveMb = swap.swapTotalMb === 0 && totalMemMb >= 2048 ? 256 : 0;
+  const osReserveMb =
+    totalMemMb >= 3072
+      ? 512
+      : totalMemMb >= 1536
+      ? 384
+      : swap.swapTotalMb === 0 && totalMemMb >= 1024
+      ? 256
+      : 0;
   const quotaSummary = computePanelQuotaSummary(
     quotaSamples,
     totalMemMb,

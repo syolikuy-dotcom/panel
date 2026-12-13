@@ -277,7 +277,7 @@ export default function CreateServerModal({
                   </h2>
                   {hostInfo && (
                     <p className="text-[11px] font-mono text-[var(--dim)] mt-0.5 tabular-nums truncate">
-                      Tersedia: {hostInfo.availableMemoryMb} MB RAM · {hostInfo.availableCpuPercent}% CPU
+                      Tersedia: {hostInfo.availableMemoryMb} MB · {hostInfo.availableCpuPercent}% CPU · Maks 1 GB / 35%
                     </p>
                   )}
                 </div>

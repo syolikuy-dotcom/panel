@@ -28,7 +28,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const access = requireServerAccess(req, id, 'files.read', 'servers:read');
+  const access = requireServerAccess(req, id, 'files.read');
   if (access.error) return access.error;
 
   try {
@@ -96,7 +96,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const access = requireServerAccess(req, id, 'files.write', 'files:write', {
+  const access = requireServerAccess(req, id, 'files.write', {
     allowWhenSuspended: false,
   });
   if (access.error) return access.error;
@@ -380,7 +380,7 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const access = requireServerAccess(req, id, 'files.write', 'files:write', {
+  const access = requireServerAccess(req, id, 'files.write', {
     allowWhenSuspended: false,
   });
   if (access.error) return access.error;

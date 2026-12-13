@@ -7,7 +7,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const access = requireServerAccess(req, id, 'activity.read', 'servers:read');
+  const access = requireServerAccess(req, id, 'activity.read');
   if (access.error) return access.error;
 
   const { searchParams } = new URL(req.url);

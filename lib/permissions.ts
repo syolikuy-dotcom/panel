@@ -1,9 +1,4 @@
-import type {
-  ApiKeyScope,
-  ApplicationApiAccessLevel,
-  ApplicationApiResource,
-  ServerPermission,
-} from './types';
+import type { ServerPermission } from './types';
 
 export const ALL_SERVER_PERMISSIONS: ServerPermission[] = [
   'console.read',
@@ -74,64 +69,6 @@ export const SERVER_PERMISSION_META: PermissionMeta[] = [
   },
 ];
 
-export const API_KEY_SCOPES: { id: ApiKeyScope; label: string; description: string }[] = [
-  {
-    id: 'servers:read',
-    label: 'Baca Server & Metrik (PLTC)',
-    description: 'Mengakses daftar server, status, log aktivitas, dan metrik runtime via Client API.',
-  },
-  {
-    id: 'servers:write',
-    label: 'Kontrol Power & Pengaturan (PLTC)',
-    description: 'Menjalankan start/stop/restart, perintah console, dan konfigurasi server.',
-  },
-  {
-    id: 'files:write',
-    label: 'Manajemen File (PLTC)',
-    description: 'Membaca, menulis, mengunggah, atau menghapus file server.',
-  },
-  {
-    id: 'schedules:write',
-    label: 'Otomasi Jadwal (PLTC)',
-    description: 'Membuat, menyunting, menjalankan, atau menghapus jadwal otomatis.',
-  },
-];
-
-export const APPLICATION_API_RESOURCES: {
-  id: ApplicationApiResource;
-  label: string;
-  description: string;
-}[] = [
-  {
-    id: 'users',
-    label: 'Users',
-    description: 'Kelola daftar akun, buat akun baru, edit peran, suspend user, dan hapus user.',
-  },
-  {
-    id: 'servers',
-    label: 'Servers',
-    description: 'Inspeksi semua server, deploy server baru, suspend/unsuspend, transfer pemilik, dan hapus.',
-  },
-  {
-    id: 'nodes',
-    label: 'Nodes & Host',
-    description: 'Membaca spesifikasi hardware node host, CPU, RAM, swap, disk, dan runtime.',
-  },
-  {
-    id: 'allocations',
-    label: 'Allocations & Port',
-    description: 'Membaca pemetaan port jaringan aktif setiap instance dan kapasitas slot.',
-  },
-];
-
-export function satisfiesApplicationAccess(
-  granted: ApplicationApiAccessLevel | undefined,
-  required: 'read' | 'write'
-): boolean {
-  if (!granted || granted === 'none') return false;
-  if (required === 'read') return granted === 'read' || granted === 'write';
-  return granted === 'write';
-}
 
 export function hasServerPermission(
   permissions: ServerPermission[] | undefined,

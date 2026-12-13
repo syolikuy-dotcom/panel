@@ -269,7 +269,7 @@ export default function ServerWorkspaceView({
 
         <nav
           aria-label="Tab workspace server"
-          className="zh-seg overflow-x-auto max-w-full shrink-0"
+          className="zh-seg zh-no-scrollbar flex-wrap xl:flex-nowrap !w-full xl:!w-auto max-w-full shrink-0"
         >
           {workspaceTabs.map((tab) => {
             const Icon = tab.icon;
@@ -278,7 +278,7 @@ export default function ServerWorkspaceView({
               <Link
                 key={tab.id}
                 href={tab.href}
-                className={`inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 rounded-[12px] text-[12.5px] font-bold whitespace-nowrap shrink-0 transition-all ${
+                className={`inline-flex items-center justify-center gap-1.5 min-h-[36px] px-2.5 sm:px-3 rounded-[12px] text-[12px] sm:text-[12.5px] font-bold whitespace-nowrap shrink-0 transition-all ${
                   isActive
                     ? 'bg-[rgb(var(--acc))] text-[var(--me-t)] shadow-[0_2px_0_var(--ink),inset_0_0_0_2px_var(--ink)]'
                     : 'text-[var(--dim)] hover:text-[var(--text)]'

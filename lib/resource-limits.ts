@@ -5,19 +5,18 @@ export interface ResourceOption {
   label: string;
 }
 
-export const MIN_MEMORY_MB = 512;
-export const MIN_CONTAINER_MEMORY_MB = 256;
+export const MAX_SERVER_MEMORY_MB = 1024;
+export const MAX_SERVER_CPU_PERCENT = 35;
+
+export const MIN_MEMORY_MB = 256;
+export const MIN_CONTAINER_MEMORY_MB = 128;
 export const MIN_CPU_PERCENT = 10;
 export const MIN_PREFERRED_MEMORY_MB = 1024;
-export const MIN_PREFERRED_CPU_PERCENT = 50;
+export const MIN_PREFERRED_CPU_PERCENT = 35;
 
-export const MEMORY_PRESETS_MB = [
-  256, 384, 512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192, 16384,
-];
+export const MEMORY_PRESETS_MB = [128, 256, 384, 512, 768, 1024];
 
-export const CPU_PRESETS_PERCENT = [
-  10, 15, 25, 50, 75, 100, 150, 200,
-];
+export const CPU_PRESETS_PERCENT = [10, 15, 20, 25, 30, 35];
 
 export function formatMemoryLabel(mb: number): string {
   if (mb >= 1024 && mb % 1024 === 0) {
@@ -39,7 +38,7 @@ export function getHostMaxMemoryMb(
   host?: Pick<HostInfo, 'totalMemoryMb'> | null
 ): number {
   if (!host || !host.totalMemoryMb || host.totalMemoryMb <= 0) {
-    return 1024;
+    return MAX_SERVER_MEMORY_MB;
   }
   return Math.max(MIN_CONTAINER_MEMORY_MB, Math.round(host.totalMemoryMb));
 }
@@ -57,20 +56,20 @@ export function getPerServerMaxMemoryMb(
   host?: Pick<HostInfo, 'totalMemoryMb'> | null
 ): number {
   const totalMemoryMb = getHostMaxMemoryMb(host);
-  if (totalMemoryMb < MIN_PREFERRED_MEMORY_MB) {
-    return Math.max(MIN_CONTAINER_MEMORY_MB, Math.floor(totalMemoryMb / 128) * 128 || MIN_CONTAINER_MEMORY_MB);
+  if (totalMemoryMb < MAX_SERVER_MEMORY_MB) {
+    return Math.max(
+      MIN_CONTAINER_MEMORY_MB,
+      Math.floor(totalMemoryMb / 128) * 128 || MIN_CONTAINER_MEMORY_MB
+    );
   }
-  const fairShare = Math.floor((totalMemoryMb * 0.5) / 256) * 256;
-  return Math.max(MIN_PREFERRED_MEMORY_MB, Math.min(4096, fairShare));
+  return MAX_SERVER_MEMORY_MB;
 }
 
 export function getPerServerMaxCpuPercent(
   host?: Pick<HostInfo, 'cpuCores'> | null
 ): number {
   const totalCpu = getHostMaxCpuPercent(host);
-  const fairShare = Math.floor((totalCpu * 0.5) / 25) * 25;
-  const maxCap = totalCpu >= 400 ? 200 : 100;
-  return Math.max(MIN_PREFERRED_CPU_PERCENT, Math.min(maxCap, fairShare));
+  return Math.max(MIN_CPU_PERCENT, Math.min(MAX_SERVER_CPU_PERCENT, totalCpu));
 }
 
 export function getEffectiveMinMemoryMb(effectiveMaxMem?: number): number {
@@ -89,7 +88,7 @@ export function getAvailableMemoryMb(
   currentServerMemoryMb = 0
 ): number {
   if (!host) {
-    return Math.max(MIN_PREFERRED_MEMORY_MB, currentServerMemoryMb);
+    return Math.max(MAX_SERVER_MEMORY_MB, currentServerMemoryMb);
   }
   const maxTotal = getHostMaxMemoryMb(host);
   const available = Math.max(0, Math.round(host.availableMemoryMb)) + currentServerMemoryMb;
@@ -101,7 +100,7 @@ export function getAvailableCpuPercent(
   currentServerCpuPercent = 0
 ): number {
   if (!host) {
-    return Math.max(100, currentServerCpuPercent);
+    return Math.max(MAX_SERVER_CPU_PERCENT, currentServerCpuPercent);
   }
   const maxTotal = getHostMaxCpuPercent(host);
   const available = Math.max(0, Math.round(host.availableCpuPercent)) + currentServerCpuPercent;
@@ -116,7 +115,7 @@ export function getHostMemoryOptions(
   const perServerCap = getPerServerMaxMemoryMb(host);
   const effectiveMax = Math.min(maxAvail, perServerCap);
   const minFloor =
-    (host?.totalMemoryMb && host.totalMemoryMb < MIN_PREFERRED_MEMORY_MB) || effectiveMax < MIN_MEMORY_MB
+    (host?.totalMemoryMb && host.totalMemoryMb < MAX_SERVER_MEMORY_MB) || effectiveMax < MIN_MEMORY_MB
       ? MIN_CONTAINER_MEMORY_MB
       : MIN_MEMORY_MB;
   const values = new Set<number>();
@@ -135,7 +134,10 @@ export function getHostMemoryOptions(
     .sort((a, b) => a - b)
     .map((val) => ({
       value: val,
-      label: formatMemoryLabel(val),
+      label:
+        val > perServerCap
+          ? `${formatMemoryLabel(val)} (Legacy)`
+          : formatMemoryLabel(val),
     }));
 }
 
@@ -162,7 +164,10 @@ export function getHostCpuOptions(
     .sort((a, b) => a - b)
     .map((val) => ({
       value: val,
-      label: formatCpuLabel(val),
+      label:
+        val > perServerCap
+          ? `${formatCpuLabel(val)} (Legacy)`
+          : formatCpuLabel(val),
     }));
 }
 
@@ -170,6 +175,10 @@ export function getDefaultMemoryMb(
   host?: Pick<HostInfo, 'totalMemoryMb' | 'availableMemoryMb'> | null
 ): number {
   const options = getHostMemoryOptions(host, 0);
+  const preferred512 = options.find((o) => o.value === 512);
+  if (preferred512) return preferred512.value;
+  const preferred256 = options.find((o) => o.value === 256);
+  if (preferred256) return preferred256.value;
   return options[0]?.value ?? MIN_MEMORY_MB;
 }
 
@@ -177,5 +186,9 @@ export function getDefaultCpuPercent(
   host?: Pick<HostInfo, 'cpuCores' | 'availableCpuPercent'> | null
 ): number {
   const options = getHostCpuOptions(host, 0);
-  return options[0]?.value ?? MIN_CPU_PERCENT;
+  const preferred25 = options.find((o) => o.value === 25);
+  if (preferred25) return preferred25.value;
+  const preferred20 = options.find((o) => o.value === 20);
+  if (preferred20) return preferred20.value;
+  return options[options.length - 1]?.value ?? MIN_CPU_PERCENT;
 }

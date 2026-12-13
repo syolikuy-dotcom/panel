@@ -6,7 +6,7 @@ import AdminPanelTab from './admin-panel';
 import { usePanel } from './panel-shell';
 
 interface AdminRouteViewProps {
-  section?: 'users' | 'servers' | 'api';
+  section?: 'users' | 'servers';
 }
 
 export default function AdminRouteView({ section = 'users' }: AdminRouteViewProps) {

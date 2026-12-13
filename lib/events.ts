@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import type { ChatMessageRecord, ChatOnlineUser } from './types';
 
 const globalForRealtime = globalThis as unknown as {
   __cmntyRealtimeBus?: EventEmitter;
@@ -57,3 +58,24 @@ export function subscribeDomainChanged(
   };
 }
 
+export interface ChatRealtimeEvent {
+  type: 'message' | 'update' | 'delete' | 'pin' | 'presence';
+  message?: ChatMessageRecord;
+  messageId?: string;
+  pinnedMessage?: ChatMessageRecord | null;
+  onlineUsers?: ChatOnlineUser[];
+}
+
+export function emitChatEvent(event: ChatRealtimeEvent): void {
+  getRealtimeBus().emit('chat:event', event);
+}
+
+export function subscribeChatEvents(
+  listener: (event: ChatRealtimeEvent) => void
+): () => void {
+  const bus = getRealtimeBus();
+  bus.on('chat:event', listener);
+  return () => {
+    bus.off('chat:event', listener);
+  };
+}

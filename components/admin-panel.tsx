@@ -7,10 +7,7 @@ import {
   Activity,
   ArrowRightLeft,
   Ban,
-  Check,
-  Copy,
   Download,
-  KeyRound,
   LogOut,
   Pencil,
   Play,
@@ -34,17 +31,13 @@ import { wrapTransportBody } from '@/lib/transport';
 import CreateServerModal from './create-server-modal';
 import { AdminTableSkeleton, ShimmerBlock } from './skeletons';
 import {
-  ZhIconActivity,
   ZhIconCrown,
-  ZhIconKey,
   ZhIconOwnerBadge,
   ZhIconServer,
   ZhIconShield,
-  ZhIconTerminal,
   ZhIconUsers,
 } from './zhaher-icons';
 import { connectSseStream } from '@/lib/sse';
-import { APPLICATION_API_RESOURCES } from '@/lib/permissions';
 import {
   computeAdminOverview,
   filterAdminServers,
@@ -63,10 +56,6 @@ import {
 import type {
   AdminServerSummary,
   AdminUserSummary,
-  ApplicationApiAccessLevel,
-  ApplicationApiKeySummary,
-  ApplicationApiPermissions,
-  ApplicationApiResource,
   AuditLogCategory,
   AuditLogEntry,
   HostInfo,
@@ -76,9 +65,10 @@ import type {
 
 interface RateLimitBlockItem {
   key: string;
-  blockedUntil: number;
-  remainingSeconds: number;
-  attempts: number;
+  scope: string;
+  retryAfterSeconds: number;
+  attemptsInWindow: number;
+  blockedUntil: string;
 }
 
 interface AbuseGuardIncident {
@@ -109,8 +99,6 @@ interface AdminSecurityOverview {
     totalBlockedAttempts: number;
   };
   activeBlocks?: RateLimitBlockItem[];
-  totalApiKeys: number;
-  totalApplicationApiKeys?: number;
   totalUsers: number;
   totalServers: number;
   recentSystemLogs: AuditLogEntry[];
@@ -118,7 +106,7 @@ interface AdminSecurityOverview {
 }
 
 interface AdminPanelTabProps {
-  section: 'users' | 'servers' | 'api';
+  section: 'users' | 'servers';
   currentUser: PublicUser;
   onOpenServer: (serverId: string) => void;
   onWorkspaceRefresh: () => void;
@@ -210,36 +198,16 @@ export default function AdminPanelTab({
   const [auditSearch, setAuditSearch] = useState('');
   const [auditCategory, setAuditCategory] = useState<'all' | AuditLogCategory>('all');
 
-  // Application API (plta_) & rate limit controls
-  const [appKeys, setAppKeys] = useState<ApplicationApiKeySummary[]>([]);
-  const [loadingAppKeys, setLoadingAppKeys] = useState(false);
-  const [appKeyMemo, setAppKeyMemo] = useState('');
-  const [appKeyPerms, setAppKeyPerms] = useState<ApplicationApiPermissions>({
-    users: 'read',
-    servers: 'read',
-    nodes: 'read',
-    allocations: 'read',
-  });
-  const [creatingAppKey, setCreatingAppKey] = useState(false);
-  const [revealedAppKey, setRevealedAppKey] = useState<string | null>(null);
-  const [copiedAppKey, setCopiedAppKey] = useState(false);
-  const [busyAppKeyId, setBusyAppKeyId] = useState<string | null>(null);
   const [unblockingKey, setUnblockingKey] = useState<string | null>(null);
   const [clearingRateLimits, setClearingRateLimits] = useState(false);
 
   const hasSnapshotRef = useRef(false);
   const onWorkspaceRefreshRef = useRef(onWorkspaceRefresh);
-  const sectionRef = useRef(section);
   const loadSecurityOverviewRef = useRef<(silent?: boolean) => Promise<void>>(async () => {});
-  const loadApplicationApiKeysRef = useRef<(silent?: boolean) => Promise<void>>(async () => {});
 
   useEffect(() => {
     onWorkspaceRefreshRef.current = onWorkspaceRefresh;
   }, [onWorkspaceRefresh]);
-
-  useEffect(() => {
-    sectionRef.current = section;
-  }, [section]);
 
   useEffect(() => {
     let active = true;
@@ -256,16 +224,8 @@ export default function AdminPanelTab({
         }
         if (eventName === 'domain-changed' && payload && typeof payload === 'object') {
           const { domain } = payload as { domain?: string };
-          if (
-            domain === 'app_keys' ||
-            domain === 'logs' ||
-            domain === 'rate_limits' ||
-            domain === 'abuse'
-          ) {
+          if (domain === 'logs' || domain === 'rate_limits' || domain === 'abuse') {
             void loadSecurityOverviewRef.current(true);
-            if (domain === 'app_keys' && sectionRef.current === 'api') {
-              void loadApplicationApiKeysRef.current(true);
-            }
           }
           return;
         }
@@ -350,46 +310,9 @@ export default function AdminPanelTab({
     }
   }, []);
 
-  const loadApplicationApiKeys = useCallback(async (silent = false) => {
-    if (!silent) setLoadingAppKeys(true);
-    try {
-      const res = await apiFetch<{
-        applicationKeys: ApplicationApiKeySummary[];
-        rateLimits?: AdminSecurityOverview['rateLimits'];
-        activeBlocks?: RateLimitBlockItem[];
-      }>('/api/admin/api-keys');
-      setAppKeys(res.applicationKeys || []);
-      if (res.rateLimits || res.activeBlocks) {
-        setSecurityOverview((prev) =>
-          prev
-            ? {
-                ...prev,
-                ...(res.rateLimits ? { rateLimits: res.rateLimits } : {}),
-                ...(res.activeBlocks ? { activeBlocks: res.activeBlocks } : {}),
-                totalApplicationApiKeys: (res.applicationKeys || []).length,
-              }
-            : prev
-        );
-      }
-    } catch (err) {
-      if (!silent) {
-        void showErrorToast(
-          'Gagal Memuat Application API Keys',
-          err instanceof Error ? err.message : 'Tidak dapat memuat daftar kunci plta_.'
-        );
-      }
-    } finally {
-      setLoadingAppKeys(false);
-    }
-  }, []);
-
   useEffect(() => {
     loadSecurityOverviewRef.current = loadSecurityOverview;
   }, [loadSecurityOverview]);
-
-  useEffect(() => {
-    loadApplicationApiKeysRef.current = loadApplicationApiKeys;
-  }, [loadApplicationApiKeys]);
 
   useEffect(() => {
     let active = true;
@@ -409,34 +332,6 @@ export default function AdminPanelTab({
       active = false;
     };
   }, []);
-
-  useEffect(() => {
-    if (section !== 'api') return;
-    let active = true;
-    (async () => {
-      setLoadingAppKeys(true);
-      try {
-        const res = await apiFetch<{
-          applicationKeys: ApplicationApiKeySummary[];
-        }>('/api/admin/api-keys');
-        if (active) {
-          setAppKeys(res.applicationKeys || []);
-        }
-      } catch (err) {
-        if (active) {
-          void showErrorToast(
-            'Gagal Memuat Application API Keys',
-            err instanceof Error ? err.message : 'Tidak dapat memuat daftar kunci plta_.'
-          );
-        }
-      } finally {
-        if (active) setLoadingAppKeys(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [section]);
 
   const filteredSystemLogs = useMemo(() => {
     const logs = securityOverview?.recentSystemLogs ?? [];
@@ -946,110 +841,14 @@ export default function AdminPanelTab({
     }
   }
 
-  async function handleCreateAppKey(e: React.FormEvent) {
-    e.preventDefault();
-    if (appKeyMemo.trim().length < 2) {
-      await showErrorAlert('Memo Wajib', 'Masukkan deskripsi/memo key minimal 2 karakter.');
-      return;
-    }
-    const hasAnyPerm = Object.values(appKeyPerms).some((v) => v !== 'none');
-    if (!hasAnyPerm) {
-      await showErrorAlert('Pilih Izin', 'Minimal satu resource harus memiliki izin Read atau Write.');
-      return;
-    }
-
-    setCreatingAppKey(true);
-    try {
-      const res = await apiFetch<{ applicationKey: ApplicationApiKeySummary; rawKey: string }>(
-        '/api/admin/api-keys',
-        {
-          method: 'POST',
-          body: wrapTransportBody({
-            action: 'create_application_key',
-            memo: appKeyMemo.trim(),
-            permissions: appKeyPerms,
-          }),
-        }
-      );
-      setAppKeys((prev) => [res.applicationKey, ...prev]);
-      setRevealedAppKey(res.rawKey);
-      setCopiedAppKey(false);
-      setAppKeyMemo('');
-      setSecurityOverview((prev) =>
-        prev
-          ? { ...prev, totalApplicationApiKeys: (prev.totalApplicationApiKeys ?? 0) + 1 }
-          : prev
-      );
-      void showSuccessToast('Application API Key dibuat', 'Salin token plta_ sekarang.');
-    } catch (err) {
-      await showErrorAlert(
-        'Gagal Membuat Application API Key',
-        err instanceof Error ? err.message : 'Terjadi kesalahan saat membuat token plta_.'
-      );
-    } finally {
-      setCreatingAppKey(false);
-    }
-  }
-
-  async function handleRevokeAppKey(key: ApplicationApiKeySummary) {
-    const confirmed = await showConfirmDialog({
-      title: `Cabut Application API key "${key.memo}"?`,
-      text: `Integrasi eksternal yang menggunakan token ${key.prefix}... akan langsung kehilangan akses PLTA.`,
-      confirmText: 'Ya, Cabut Key',
-      cancelText: 'Batal',
-      destructive: true,
-    });
-    if (!confirmed) return;
-
-    setBusyAppKeyId(key.id);
-    try {
-      await apiFetch('/api/admin/api-keys', {
-        method: 'POST',
-        body: wrapTransportBody({
-          action: 'delete_application_key',
-          keyId: key.id,
-        }),
-      });
-      setAppKeys((prev) => prev.filter((item) => item.id !== key.id));
-      setSecurityOverview((prev) =>
-        prev
-          ? {
-              ...prev,
-              totalApplicationApiKeys: Math.max(0, (prev.totalApplicationApiKeys ?? 1) - 1),
-            }
-          : prev
-      );
-      void showSuccessToast('Application API key dicabut', key.memo);
-    } catch (err) {
-      void showErrorToast(
-        'Gagal Mencabut Key',
-        err instanceof Error ? err.message : 'Terjadi kesalahan.'
-      );
-    } finally {
-      setBusyAppKeyId(null);
-    }
-  }
-
   async function handleUnblockRateLimit(key: string) {
     setUnblockingKey(key);
     try {
-      const res = await apiFetch<{
-        ok: boolean;
-        rateLimits: AdminSecurityOverview['rateLimits'];
-        activeBlocks: RateLimitBlockItem[];
-      }>('/api/admin/api-keys', {
+      await apiFetch<{ ok: boolean }>('/api/security', {
         method: 'POST',
         body: wrapTransportBody({ action: 'unblock_rate_limit', key }),
       });
-      setSecurityOverview((prev) =>
-        prev
-          ? {
-              ...prev,
-              rateLimits: res.rateLimits,
-              activeBlocks: res.activeBlocks,
-            }
-          : prev
-      );
+      await loadSecurityOverview(true);
       void showSuccessToast('Blokir dibuka', key);
     } catch (err) {
       void showErrorToast(
@@ -1072,25 +871,12 @@ export default function AdminPanelTab({
 
     setClearingRateLimits(true);
     try {
-      const res = await apiFetch<{
-        ok: boolean;
-        clearedCount: number;
-        rateLimits: AdminSecurityOverview['rateLimits'];
-        activeBlocks: RateLimitBlockItem[];
-      }>('/api/admin/api-keys', {
+      const res = await apiFetch<{ ok: boolean; cleared?: number }>('/api/security', {
         method: 'POST',
         body: wrapTransportBody({ action: 'clear_all_rate_limits' }),
       });
-      setSecurityOverview((prev) =>
-        prev
-          ? {
-              ...prev,
-              rateLimits: res.rateLimits,
-              activeBlocks: res.activeBlocks,
-            }
-          : prev
-      );
-      void showSuccessToast('Blokir dibersihkan', `${res.clearedCount} entri direset`);
+      await loadSecurityOverview(true);
+      void showSuccessToast('Blokir dibersihkan', `${res.cleared ?? 0} entri direset`);
     } catch (err) {
       void showErrorToast(
         'Gagal Membersihkan Blokir',
@@ -1113,16 +899,12 @@ export default function AdminPanelTab({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h1 className="text-xl sm:text-2xl font-bold tracking-[-0.02em] truncate">
-                  {section === 'users'
-                    ? 'Kelola User'
-                    : section === 'servers'
-                    ? 'Kelola Server'
-                    : 'Application API (plta_)'}
+                  {section === 'users' ? 'Kelola User' : 'Kelola Server'}
                 </h1>
                 <ZhIconOwnerBadge className="w-4 h-4 shrink-0" />
               </div>
               <p className="text-xs sm:text-[13px] font-medium opacity-85 truncate">
-                Konsol governance administrator untuk akun pengguna, seluruh instance node, dan kunci integrasi
+                Konsol governance administrator untuk akun pengguna dan seluruh instance node panel
               </p>
             </div>
           </div>
@@ -1157,21 +939,6 @@ export default function AdminPanelTab({
             >
               <ZhIconServer className="w-3.5 h-3.5 shrink-0" />
               <span className="tabular-nums">Server ({stats.totalServers})</span>
-            </Link>
-            <Link
-              href="/admin/api"
-              role="tab"
-              aria-selected={section === 'api'}
-              className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-[12px] text-xs font-bold whitespace-nowrap transition-all ${
-                section === 'api'
-                  ? 'bg-[rgb(var(--acc))] text-[var(--me-t)] shadow-[0_2px_0_var(--ink),inset_0_0_0_2px_var(--ink)]'
-                  : 'text-[#5a4200] hover:text-[#241a00]'
-              }`}
-            >
-              <ZhIconKey className="w-3.5 h-3.5 shrink-0" />
-              <span className="tabular-nums">
-                API ({securityOverview?.totalApplicationApiKeys ?? appKeys.length})
-              </span>
             </Link>
           </div>
         </div>
@@ -1568,7 +1335,7 @@ export default function AdminPanelTab({
             )}
           </div>
         </div>
-      ) : section === 'servers' ? (
+      ) : (
         <div className="space-y-4">
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
             <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0">
@@ -2043,232 +1810,6 @@ export default function AdminPanelTab({
             )}
           </div>
         </div>
-      ) : (
-        /* Application API (plta_) Admin Management */
-        <div className="space-y-4">
-          {revealedAppKey && (
-            <div className="zh-card p-4 sm:p-5 space-y-3 bg-[rgb(var(--acc)/0.16)]">
-              <div className="flex items-center justify-between gap-2">
-                <span className="zh-tag acc">
-                  Application API Key (plta_) Baru Dibuat — Hanya Ditampilkan Sekali
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setRevealedAppKey(null)}
-                  className="zh-btn sec xs"
-                >
-                  Tutup
-                </button>
-              </div>
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                <code className="flex-1 px-3.5 py-2.5 rounded-[14px] bg-[var(--card)] border-[2.5px] border-[var(--ink)] font-mono text-xs text-[var(--text)] break-all">
-                  {revealedAppKey}
-                </code>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                      void navigator.clipboard.writeText(revealedAppKey);
-                      setCopiedAppKey(true);
-                      void showSuccessToast('Token plta_ disalin');
-                    }
-                  }}
-                  className="zh-btn sm shrink-0"
-                >
-                  {copiedAppKey ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                  <span>{copiedAppKey ? 'Disalin' : 'Salin'}</span>
-                </button>
-              </div>
-              <p className="text-xs text-[var(--text)]">
-                Gunakan token ini khusus untuk endpoint administratif <code className="font-mono font-bold">/api/application/*</code>. Token ini tidak berlaku untuk user non-admin.
-              </p>
-            </div>
-          )}
-
-          {/* Create PLTA Key Form */}
-          <form onSubmit={handleCreateAppKey} className="zh-card p-4 sm:p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-dashed border-[rgb(var(--wpc)/0.16)]">
-              <div className="flex items-center gap-2">
-                <ZhIconKey className="w-4 h-4 shrink-0" />
-                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text)]">
-                  Buat Application API Key (plta_ — Khusus Admin)
-                </h2>
-              </div>
-              <span className="zh-tag font-mono">
-                Prefix: plta_
-              </span>
-            </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-              <input
-                type="text"
-                required
-                minLength={2}
-                maxLength={80}
-                aria-label="Memo Application API key"
-                value={appKeyMemo}
-                onChange={(e) => setAppKeyMemo(e.target.value)}
-                placeholder="Deskripsi/memo, misal: WHMCS Billing Provisioner"
-                className="zh-inp flex-1"
-              />
-              <button
-                type="submit"
-                disabled={creatingAppKey}
-                className="zh-btn sm whitespace-nowrap shrink-0"
-              >
-                <Plus className="w-4 h-4" />
-                <span>{creatingAppKey ? 'Membuat...' : 'Generate Key plta_'}</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {APPLICATION_API_RESOURCES.map((resItem) => {
-                const currentLevel = appKeyPerms[resItem.id as ApplicationApiResource];
-                return (
-                  <div
-                    key={resItem.id}
-                    className="zh-card-sm bg-[var(--card2)] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-[var(--text)]">
-                        {resItem.label}
-                      </div>
-                      <div className="text-[11px] text-[var(--dim)] leading-snug mt-0.5">
-                        {resItem.description}
-                      </div>
-                    </div>
-                    <div
-                      className="zh-seg shrink-0"
-                      role="group"
-                      aria-label={`Izin ${resItem.label}`}
-                    >
-                      {(['none', 'read', 'write'] as ApplicationApiAccessLevel[]).map((lvl) => (
-                        <button
-                          key={lvl}
-                          type="button"
-                          onClick={() =>
-                            setAppKeyPerms((prev) => ({ ...prev, [resItem.id]: lvl }))
-                          }
-                          className={`font-mono uppercase !text-[11px] !px-2.5 !min-h-[30px] ${
-                            currentLevel === lvl ? 'on' : ''
-                          }`}
-                        >
-                          {lvl === 'none' ? 'None' : lvl === 'read' ? 'Read' : 'Write'}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </form>
-
-          {/* Active PLTA Keys List */}
-          <div className="zh-card overflow-hidden">
-            <div className="px-4 sm:px-5 py-3.5 bg-[var(--card2)] border-b-[2.5px] border-[var(--ink)] flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <KeyRound className="w-4 h-4 text-[var(--dim)]" />
-                <span className="text-xs font-bold uppercase tracking-wider text-[var(--text)]">
-                  Application API Keys Aktif ({appKeys.length})
-                </span>
-              </div>
-              <button
-                type="button"
-                disabled={loadingAppKeys}
-                onClick={() => void loadApplicationApiKeys(false)}
-                className="zh-btn sec xs"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${loadingAppKeys ? 'animate-spin' : ''}`} />
-                <span>Refresh</span>
-              </button>
-            </div>
-
-            {loadingAppKeys && appKeys.length === 0 ? (
-              <div className="p-4 space-y-2.5">
-                <ShimmerBlock className="h-12 w-full rounded-[12px]" />
-                <ShimmerBlock className="h-12 w-full rounded-[12px]" />
-              </div>
-            ) : appKeys.length === 0 ? (
-              <div className="py-10 px-4 text-center text-xs font-semibold text-[var(--dim)]">
-                Belum ada Application API Key (<code className="font-mono font-bold">plta_</code>). Buat key di atas untuk otomasi billing atau orchestrator eksternal.
-              </div>
-            ) : (
-              <div className="divide-y-2 divide-dashed divide-[rgb(var(--wpc)/0.14)]">
-                {appKeys.map((k) => (
-                  <div
-                    key={k.id}
-                    className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-bold text-[var(--text)]">
-                          {k.memo}
-                        </span>
-                        <span className="zh-tag font-mono">
-                          plta_
-                        </span>
-                        <code className="text-[11px] font-mono text-[var(--dim)]">
-                          {k.prefix}••••••••
-                        </code>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-mono text-[var(--dim)]">
-                        <span>
-                          users:{k.permissions.users} · servers:{k.permissions.servers} · nodes:{k.permissions.nodes} · allocations:{k.permissions.allocations}
-                        </span>
-                        <span>·</span>
-                        <span>Dibuat {formatDate(k.createdAt)}</span>
-                        <span>·</span>
-                        <span>Dipakai: {k.lastUsedAt ? formatDate(k.lastUsedAt) : 'Belum pernah'}</span>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={busyAppKeyId === k.id}
-                      onClick={() => void handleRevokeAppKey(k)}
-                      className="zh-btn sec red xs whitespace-nowrap shrink-0"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Cabut</span>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* PLTA Endpoint Reference */}
-          <div className="zh-card overflow-hidden">
-            <div className="px-4 sm:px-5 py-3.5 bg-[var(--card2)] border-b-[2.5px] border-[var(--ink)] flex items-center gap-2">
-              <ZhIconTerminal className="w-4 h-4 shrink-0" />
-              <span className="text-xs font-bold uppercase tracking-wider text-[var(--text)]">
-                Referensi Endpoint PLTA Application API (Khusus Admin)
-              </span>
-            </div>
-            <div className="p-4 sm:p-5 space-y-3.5">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11px] font-mono">
-                <div className="zh-card-sm bg-[var(--card2)] px-3 py-2 truncate">
-                  <span className="text-[var(--ok)] font-bold">GET/POST</span> /api/application/users
-                </div>
-                <div className="zh-card-sm bg-[var(--card2)] px-3 py-2 truncate">
-                  <span className="text-[var(--blue)] font-bold">PATCH/DEL</span> /api/application/users/:id
-                </div>
-                <div className="zh-card-sm bg-[var(--card2)] px-3 py-2 truncate">
-                  <span className="text-[var(--ok)] font-bold">GET/POST</span> /api/application/servers
-                </div>
-                <div className="zh-card-sm bg-[var(--card2)] px-3 py-2 truncate">
-                  <span className="text-[var(--blue)] font-bold">PATCH/DEL</span> /api/application/servers/:id
-                </div>
-                <div className="zh-card-sm bg-[var(--card2)] px-3 py-2 truncate md:col-span-2">
-                  <span className="text-[var(--ok)] font-bold">GET</span> /api/application/nodes (spesifikasi node &amp; alokasi port aktif)
-                </div>
-              </div>
-              <pre className="p-4 rounded-[16px] bg-[#0b1024] text-[#edf2ff] border-[2.5px] border-[var(--ink)] shadow-[var(--sh-s)] font-mono text-[11px] leading-relaxed overflow-x-auto">
-                <code>{`# Suspend / Unsuspend server via PLTA Application API\ncurl -sS -X PATCH -H "Authorization: Bearer plta_YOUR_ADMIN_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"action":"suspend","reason":"Overdue invoice"}' \\\n  "https://panel.wanspace.biz.id/api/application/servers/SERVER_ID"`}</code>
-              </pre>
-            </div>
-          </div>
-        </div>
       )}
 
       {/* Global Security & Audit Overview */}
@@ -2283,7 +1824,7 @@ export default function AdminPanelTab({
                 Keamanan Sistem &amp; Jejak Audit Global
               </h2>
               <p className="text-xs text-[var(--dim)]">
-                Proteksi brute-force rate-limit, kunci API aktif, dan audit aksi seluruh node panel.
+                Proteksi brute-force rate-limit, sandbox anti-abuse host, dan audit aksi seluruh panel.
               </p>
             </div>
           </div>
@@ -2334,21 +1875,14 @@ export default function AdminPanelTab({
 
           <div className="zh-card p-3.5 sm:p-4 min-w-0">
             <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)] flex items-center gap-1.5">
-              <KeyRound className="w-3.5 h-3.5 text-[var(--ok)] shrink-0" />
-              <span className="truncate">Kunci API Aktif</span>
+              <ShieldCheck className="w-3.5 h-3.5 text-[var(--ok)] shrink-0" />
+              <span className="truncate">Pelanggaran Host</span>
             </div>
             <div className="text-xl font-bold font-mono tabular-nums mt-1 text-[var(--text)]">
-              {securityOverview
-                ? securityOverview.totalApiKeys +
-                  (securityOverview.totalApplicationApiKeys ?? appKeys.length)
-                : '—'}
+              {securityOverview?.abuseGuard ? securityOverview.abuseGuard.blockedViolationsTotal : '0'}
             </div>
-            <div className="text-[11px] text-[var(--dim)] truncate font-mono tabular-nums">
-              {securityOverview
-                ? `${securityOverview.totalApiKeys} PLTC · ${
-                    securityOverview.totalApplicationApiKeys ?? appKeys.length
-                  } PLTA`
-                : 'PLTC & PLTA'}
+            <div className="text-[11px] text-[var(--dim)] truncate">
+              Insiden dicegah sandbox
             </div>
           </div>
         </div>
@@ -2471,7 +2005,7 @@ export default function AdminPanelTab({
                   <div className="min-w-0 font-mono text-[11px] text-[var(--text)] truncate">
                     {blk.key}{' '}
                     <span className="text-[var(--dim)]">
-                      · {blk.attempts} percobaan · sisa {blk.remainingSeconds}s
+                      · {blk.attemptsInWindow} percobaan · sisa {blk.retryAfterSeconds}s
                     </span>
                   </div>
                   <button
@@ -2502,14 +2036,14 @@ export default function AdminPanelTab({
               />
             </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto zh-no-scrollbar pb-0.5">
               {(
                 [
                   { id: 'all', label: 'Semua' },
                   { id: 'auth', label: 'Auth' },
                   { id: 'security', label: 'Keamanan' },
                   { id: 'admin', label: 'Admin' },
-                  { id: 'api', label: 'API' },
+                  { id: 'chat', label: 'Chat' },
                   { id: 'power', label: 'Power' },
                   { id: 'files', label: 'Files' },
                 ] as const

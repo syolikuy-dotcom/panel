@@ -159,27 +159,6 @@ export function FileEditorSkeleton() {
   );
 }
 
-export function SecurityRouteSkeleton() {
-  return (
-    <div className="space-y-5 pb-12" role="status" aria-label="Memuat pusat keamanan">
-      <span className="sr-only">Memuat pusat keamanan...</span>
-      <ShimmerBlock className="h-24 w-full rounded-[24px]" />
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" aria-hidden="true">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="zh-card p-4 space-y-2">
-            <ShimmerBlock className="h-3.5 w-24" />
-            <ShimmerBlock className="h-6 w-20" />
-          </div>
-        ))}
-      </div>
-      <div className="zh-card p-4 space-y-3" aria-hidden="true">
-        <ShimmerBlock className="h-4 w-44" />
-        <ShimmerBlock className="h-24 w-full rounded-[14px]" />
-      </div>
-    </div>
-  );
-}
-
 export function ServerWorkspaceSkeleton({
   tab = 'console',
 }: {
@@ -194,7 +173,7 @@ export function ServerWorkspaceSkeleton({
           <ShimmerBlock className="h-3.5 w-44" />
           <ShimmerBlock className="h-6 w-52" />
         </div>
-        <div className="flex items-center gap-2 overflow-x-auto">
+        <div className="flex items-center gap-2 overflow-x-auto zh-no-scrollbar">
           {[0, 1, 2, 3, 4].map((i) => (
             <ShimmerBlock key={i} className="h-9 w-22 rounded-[12px]" />
           ))}
@@ -223,7 +202,35 @@ export function ServerWorkspaceSkeleton({
   );
 }
 
-export function AdminTableSkeleton({ section = 'users' }: { section?: 'users' | 'servers' | 'api' }) {
+export function GlobalChatSkeleton() {
+  return (
+    <div className="space-y-4 pb-6" role="status" aria-label="Memuat Global Chat">
+      <span className="sr-only">Memuat Global Chat...</span>
+      <ShimmerBlock className="h-24 w-full rounded-[26px]" />
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_272px] gap-4" aria-hidden="true">
+        <div className="zh-card p-4 space-y-3 min-h-[420px]">
+          <ShimmerBlock className="h-10 w-full rounded-[12px]" />
+          <ShimmerBlock className="h-14 w-3/4 rounded-[18px]" />
+          <div className="flex justify-end">
+            <ShimmerBlock className="h-14 w-2/3 rounded-[18px]" />
+          </div>
+          <ShimmerBlock className="h-16 w-4/5 rounded-[18px]" />
+          <div className="flex justify-end">
+            <ShimmerBlock className="h-12 w-1/2 rounded-[18px]" />
+          </div>
+        </div>
+        <div className="hidden lg:block zh-card p-4 space-y-3">
+          <ShimmerBlock className="h-5 w-32" />
+          <ShimmerBlock className="h-10 w-full rounded-[12px]" />
+          <ShimmerBlock className="h-10 w-full rounded-[12px]" />
+          <ShimmerBlock className="h-10 w-full rounded-[12px]" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function AdminTableSkeleton({ section = 'users' }: { section?: 'users' | 'servers' }) {
   return (
     <div className="space-y-3 p-3" aria-hidden="true">
       {[0, 1, 2, 3].map((i) => (
@@ -239,7 +246,7 @@ export function AdminTableSkeleton({ section = 'users' }: { section?: 'users' | 
   );
 }
 
-export function AdminRouteSkeleton({ section = 'users' }: { section?: 'users' | 'servers' | 'api' }) {
+export function AdminRouteSkeleton({ section = 'users' }: { section?: 'users' | 'servers' }) {
   return (
     <div className="space-y-5 pb-12" role="status" aria-label="Memuat panel admin">
       <span className="sr-only">Memuat panel admin...</span>
@@ -264,9 +271,9 @@ export function WorkspaceBootSkeleton({
   serverTab = 'console',
   adminSection = 'users',
 }: {
-  routeKind?: 'dashboard' | 'server' | 'admin' | 'host' | 'security';
+  routeKind?: 'dashboard' | 'chat' | 'server' | 'admin' | 'host';
   serverTab?: 'console' | 'files' | 'schedules' | 'activity' | 'settings';
-  adminSection?: 'users' | 'servers' | 'api';
+  adminSection?: 'users' | 'servers';
 }) {
   return (
     <div
@@ -311,12 +318,12 @@ export function WorkspaceBootSkeleton({
         <main className="flex-1 min-w-0 p-4 sm:p-6 max-w-6xl w-full mx-auto">
           {routeKind === 'server' ? (
             <ServerWorkspaceSkeleton tab={serverTab} />
+          ) : routeKind === 'chat' ? (
+            <GlobalChatSkeleton />
           ) : routeKind === 'admin' ? (
             <AdminRouteSkeleton section={adminSection} />
           ) : routeKind === 'host' ? (
             <HostRouteSkeleton />
-          ) : routeKind === 'security' ? (
-            <SecurityRouteSkeleton />
           ) : (
             <DashboardContentSkeleton />
           )}

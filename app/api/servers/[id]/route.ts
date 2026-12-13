@@ -37,7 +37,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const access = requireServerAccess(req, id, undefined, 'servers:read');
+  const access = requireServerAccess(req, id);
   if (access.error) return access.error;
 
   const owner = getUserById(access.server.ownerId);
@@ -58,7 +58,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const access = requireServerAccess(req, id, 'settings.manage', 'servers:write');
+  const access = requireServerAccess(req, id, 'settings.manage');
   if (access.error) return access.error;
 
   try {
@@ -73,19 +73,13 @@ export async function PATCH(
       currentMetrics.status === 'installing';
     const perServerMaxMem = getPerServerMaxMemoryMb(host);
     const perServerMaxCpu = getPerServerMaxCpuPercent(host);
-    const maxMemoryForServer = Math.max(
-      access.server.memoryLimitMb,
-      Math.min(
-        perServerMaxMem,
-        getAvailableMemoryMb(host, isServerActive ? access.server.memoryLimitMb : 0)
-      )
+    const maxMemoryForServer = Math.min(
+      perServerMaxMem,
+      getAvailableMemoryMb(host, isServerActive ? access.server.memoryLimitMb : 0)
     );
-    const maxCpuForServer = Math.max(
-      access.server.cpuLimitPercent,
-      Math.min(
-        perServerMaxCpu,
-        getAvailableCpuPercent(host, isServerActive ? access.server.cpuLimitPercent : 0)
-      )
+    const maxCpuForServer = Math.min(
+      perServerMaxCpu,
+      getAvailableCpuPercent(host, isServerActive ? access.server.cpuLimitPercent : 0)
     );
 
     const patch: Parameters<typeof updateServerRecord>[1] = {};
@@ -310,7 +304,7 @@ async function handleDeleteServer(
   req: NextRequest,
   id: string
 ) {
-  const access = requireServerAccess(req, id, undefined, 'servers:write');
+  const access = requireServerAccess(req, id);
   if (access.error) return access.error;
 
   if (access.user.role !== 'admin' && access.server.ownerId !== access.user.id) {

@@ -7,10 +7,15 @@ import {
   listAllServers,
   listAllUsers,
   listServersForUser,
-  listUserApiKeys,
 } from '@/lib/db';
 import { getHostInfo, getServerMetrics } from '@/lib/processes';
 import {
+  refreshChatPresence,
+  registerChatConnection,
+  unregisterChatConnection,
+} from '@/lib/chat-presence';
+import {
+  subscribeChatEvents,
   subscribeDomainChanged,
   subscribeFilesChanged,
   subscribeWorkspaceEvents,
@@ -26,7 +31,7 @@ import type {
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  const auth = requireAuth(req, 'servers:read');
+  const auth = requireAuth(req);
   if (auth.error) return auth.error;
 
   ensureSchedulerStarted();
@@ -41,12 +46,11 @@ export async function GET(req: NextRequest) {
 
   const userId = auth.user.id;
   const expectedTokenVersion = auth.user.tokenVersion ?? 1;
-  const authMethod = auth.authMethod;
-  const apiKeyId = auth.apiKeyId;
   const encoder = new TextEncoder();
   let unsubscribe: (() => void) | null = null;
   let unsubscribeFiles: (() => void) | null = null;
   let unsubscribeDomain: (() => void) | null = null;
+  let unsubscribeChat: (() => void) | null = null;
   let metricsTimer: ReturnType<typeof setInterval> | null = null;
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
   let closed = false;
@@ -54,6 +58,9 @@ export async function GET(req: NextRequest) {
   const cleanup = () => {
     if (closed) return;
     closed = true;
+    if (scope === 'workspace') {
+      unregisterChatConnection(userId);
+    }
     if (unsubscribe) {
       unsubscribe();
       unsubscribe = null;
@@ -65,6 +72,10 @@ export async function GET(req: NextRequest) {
     if (unsubscribeDomain) {
       unsubscribeDomain();
       unsubscribeDomain = null;
+    }
+    if (unsubscribeChat) {
+      unsubscribeChat();
+      unsubscribeChat = null;
     }
     if (metricsTimer) {
       clearInterval(metricsTimer);
@@ -100,17 +111,19 @@ export async function GET(req: NextRequest) {
         sendRaw(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
       };
 
+      if (scope === 'workspace') {
+        registerChatConnection({
+          id: auth.user.id,
+          name: auth.user.name,
+          role: auth.user.role,
+        });
+      }
+
       const pushSnapshot = () => {
         if (closed) return;
         const freshUser = getUserById(userId);
-        if (
-          !freshUser ||
-          (authMethod === 'session' && (freshUser.tokenVersion ?? 1) !== expectedTokenVersion) ||
-          (authMethod === 'api_key' &&
-            apiKeyId &&
-            !listUserApiKeys(userId).some((k) => k.id === apiKeyId))
-        ) {
-          sendEvent('auth-error', { status: 401, error: 'Sesi atau API key tidak lagi valid.' });
+        if (!freshUser || (freshUser.tokenVersion ?? 1) !== expectedTokenVersion) {
+          sendEvent('auth-error', { status: 401, error: 'Sesi tidak lagi valid.' });
           cleanup();
           try {
             controller.close();
@@ -182,6 +195,12 @@ export async function GET(req: NextRequest) {
           return;
         }
 
+        refreshChatPresence({
+          id: freshUser.id,
+          name: freshUser.name,
+          role: freshUser.role,
+        });
+
         const users = listAllUsers();
         const userMap = new Map(users.map((u) => [u.id, u]));
         const userServers = listServersForUser(freshUser.id, freshUser.role);
@@ -225,6 +244,11 @@ export async function GET(req: NextRequest) {
             sendEvent('files-changed', { serverId: changedServerId });
           }
         });
+
+        unsubscribeChat = subscribeChatEvents((chatEvent) => {
+          if (closed) return;
+          sendEvent('chat', chatEvent);
+        });
       }
 
       unsubscribeDomain = subscribeDomainChanged((detail) => {
@@ -262,7 +286,7 @@ export async function GET(req: NextRequest) {
 
       metricsTimer = setInterval(() => {
         pushSnapshot();
-      }, 1000);
+      }, 1500);
 
       req.signal.addEventListener('abort', () => {
         cleanup();

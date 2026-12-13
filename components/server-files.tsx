@@ -1103,7 +1103,7 @@ export default function ServerFilesTab({
                 {newEntryType === 'file' ? 'Buat file baru' : 'Buat folder baru'}
               </label>
               {newEntryType === 'file' && (
-                <div className="flex items-center gap-2 overflow-x-auto">
+                <div className="flex items-center gap-2 overflow-x-auto zh-no-scrollbar">
                   <span className="text-[11px] font-bold text-[var(--dim)] shrink-0">Template:</span>
                   <select
                     aria-label="Template file"
@@ -1230,7 +1230,7 @@ export default function ServerFilesTab({
 
       {selectedFile ? (
         <div className="bg-[#0b1024] border-[2.5px] border-[var(--ink)] rounded-[22px] shadow-[var(--sh-l)] overflow-hidden flex flex-col">
-          <div className="px-3.5 sm:px-4 py-2.5 bg-[#151c3b] border-b-[2.5px] border-[var(--ink)] flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+          <div className="px-3.5 sm:px-4 py-2.5 bg-[#151c3b] border-b-[2.5px] border-[var(--ink)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
             <div className="flex items-center gap-2 sm:gap-3 text-xs font-mono text-slate-200 min-w-0 flex-1">
               <button
                 type="button"
@@ -1253,13 +1253,13 @@ export default function ServerFilesTab({
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Kembali</span>
               </button>
-              <span className="font-bold text-white truncate">
+              <span className="font-bold text-white truncate min-w-0">
                 {selectedFile}
                 {hasUnsavedChanges ? ' *' : ''}
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 shrink-0">
               <span className="hidden md:inline-flex items-center text-[10.5px] font-mono text-slate-400 tabular-nums mr-1">
                 {resolveCodeLanguage(selectedFile).name} · {editorStats.lines} baris · {editorStats.chars} kar
               </span>
@@ -1294,6 +1294,7 @@ export default function ServerFilesTab({
                 type="button"
                 onClick={handleCopyEditorContent}
                 title="Salin seluruh isi file"
+                aria-label="Salin isi file"
                 className="h-7 px-2.5 rounded-[9px] border-[2px] border-[#070a1a] bg-[#242c58] hover:bg-[#2d3769] text-slate-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
               >
                 <Copy className="w-3 h-3" />
@@ -1303,6 +1304,7 @@ export default function ServerFilesTab({
                 type="button"
                 onClick={() => void handleDownloadFile(selectedFile)}
                 title="Unduh file ini"
+                aria-label="Unduh file"
                 className="h-7 px-2.5 rounded-[9px] border-[2px] border-[#070a1a] bg-[#242c58] hover:bg-[#2d3769] text-slate-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
               >
                 <Download className="w-3 h-3" />
@@ -1363,7 +1365,7 @@ export default function ServerFilesTab({
           {/* Directory Filter & Sort Toolbar */}
           <div className="px-3.5 sm:px-4 py-3 bg-[var(--card2)] border-b-[2.5px] border-[var(--ink)] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-              <div className="zh-search !h-9 flex-1 sm:max-w-xs min-w-[160px]">
+              <div className="zh-search !h-9 w-full sm:flex-1 sm:max-w-xs min-w-0">
                 <Search className="w-3.5 h-3.5 text-[var(--dim)] shrink-0" />
                 <input
                   type="text"
@@ -1415,7 +1417,7 @@ export default function ServerFilesTab({
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 text-[11px] shrink-0 overflow-x-auto">
+            <div className="flex items-center gap-1.5 text-[11px] max-w-full shrink-0 overflow-x-auto zh-no-scrollbar">
               <span className="hidden sm:inline font-bold text-[var(--dim)] mr-0.5">Urut:</span>
               {(
                 [

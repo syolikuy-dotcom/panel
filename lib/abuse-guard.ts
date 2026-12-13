@@ -30,17 +30,17 @@ export interface AbuseStrikeRecord {
   autoSuspended: boolean;
 }
 
-export const MAX_SERVER_DISK_BYTES = 2 * 1024 * 1024 * 1024; // 2 GiB hard workspace cap per server
+export const MAX_SERVER_DISK_BYTES = 1536 * 1024 * 1024; // 1.5 GiB workspace cap per server
 export const MAX_SINGLE_FILE_BYTES = 50 * 1024 * 1024; // 50 MiB max single file
 export const MAX_ZIP_ENTRIES = 2000;
 export const MAX_ZIP_UNCOMPRESSED_BYTES = 150 * 1024 * 1024; // 150 MiB max extracted archive
-export const MAX_PROCESSES_PER_SERVER = 32;
-export const MAX_INSTALL_PROCESSES_PER_SERVER = 48;
+export const MAX_PROCESSES_PER_SERVER = 48;
+export const MAX_INSTALL_PROCESSES_PER_SERVER = 96;
 export const MAX_OUTBOUND_UDP_PPS = 250;
-export const MAX_OUTBOUND_TCP_CPS = 120;
-export const MAX_CONCURRENT_OUTBOUND_SOCKETS = 450;
-export const MAX_OUTBOUND_TX_BYTES_PER_SEC = 12 * 1024 * 1024; // 12 MiB/s sustained
-export const BURST_OUTBOUND_TX_BYTES_PER_SEC = 30 * 1024 * 1024; // 30 MiB/s immediate kill
+export const MAX_OUTBOUND_TCP_CPS = 200;
+export const MAX_CONCURRENT_OUTBOUND_SOCKETS = 600;
+export const MAX_OUTBOUND_TX_BYTES_PER_SEC = 16 * 1024 * 1024; // 16 MiB/s sustained
+export const BURST_OUTBOUND_TX_BYTES_PER_SEC = 35 * 1024 * 1024; // 35 MiB/s immediate kill
 
 export const BLOCKED_CLOUD_METADATA_HOSTS = new Set([
   '169.254.169.254',
@@ -197,6 +197,19 @@ export const FORBIDDEN_CHILD_BINARIES = new Set([
   '3proxy',
   'tor',
 ]);
+
+const LEGIT_BUILD_OR_PACKAGE_PATTERN =
+  /(?:^|[\s/\\])(?:npm|npx|pnpm|yarn|corepack|pip|pip3|uv|poetry|node-gyp|prebuild-install|cmake|make|gcc|g\+\+|cc|clang|esbuild|swc|tsc|next|vite|webpack|rollup|parcel|tsx|ts-node|tailwindcss|postcss|cargo|rustc|virtualenv|ensurepip|python3?\s+-m\s+(?:pip|venv|ensurepip|build))(?:$|[\s.])/;
+
+const DANGEROUS_CMDLINE_PATTERN =
+  /(?:\b(?:hping3?|xmrig|cpuminer|minerd|ethminer|masscan|nmap|zmap|hydra|sqlmap|slowloris|goldeneye|ufonet|torshammer|xerxes|stress-ng?)\b|\/dev\/(?:tcp|udp)\/|:\(\)\s*\{|\b(?:curl|wget)\b[^\n|]{1,180}\|\s*(?:sh|bash)\b)/i;
+
+export function isLegitimateBuildOrPackageCommand(cmdLine: string): boolean {
+  const clean = (cmdLine || '').replace(/\0/g, ' ').trim();
+  if (!clean) return false;
+  if (DANGEROUS_CMDLINE_PATTERN.test(clean)) return false;
+  return LEGIT_BUILD_OR_PACKAGE_PATTERN.test(clean);
+}
 
 interface ContentRule {
   id: string;

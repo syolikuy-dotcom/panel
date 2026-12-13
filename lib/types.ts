@@ -110,59 +110,6 @@ export interface ServerSchedule {
   updatedAt: string;
 }
 
-export type ApiKeyScope =
-  | 'servers:read'
-  | 'servers:write'
-  | 'files:write'
-  | 'schedules:write';
-
-export interface ApiKeyRecord {
-  id: string;
-  userId: string;
-  name: string;
-  prefix: string;
-  keyHash: string;
-  keyType?: 'pltc' | 'cmnty';
-  scopes: ApiKeyScope[];
-  lastUsedAt: string | null;
-  createdAt: string;
-}
-
-export interface ApiKeySummary {
-  id: string;
-  name: string;
-  prefix: string;
-  keyType: 'pltc' | 'cmnty';
-  scopes: ApiKeyScope[];
-  lastUsedAt: string | null;
-  createdAt: string;
-}
-
-export type ApplicationApiResource = 'users' | 'servers' | 'nodes' | 'allocations';
-export type ApplicationApiAccessLevel = 'none' | 'read' | 'write';
-export type ApplicationApiPermissions = Record<ApplicationApiResource, ApplicationApiAccessLevel>;
-
-export interface ApplicationApiKeyRecord {
-  id: string;
-  createdByUserId: string;
-  memo: string;
-  prefix: string;
-  keyHash: string;
-  permissions: ApplicationApiPermissions;
-  lastUsedAt: string | null;
-  createdAt: string;
-}
-
-export interface ApplicationApiKeySummary {
-  id: string;
-  createdByUserId: string;
-  memo: string;
-  prefix: string;
-  permissions: ApplicationApiPermissions;
-  lastUsedAt: string | null;
-  createdAt: string;
-}
-
 export type AuditLogCategory =
   | 'auth'
   | 'power'
@@ -171,8 +118,8 @@ export type AuditLogCategory =
   | 'schedule'
   | 'settings'
   | 'security'
-  | 'api'
-  | 'admin';
+  | 'admin'
+  | 'chat';
 
 export interface AuditLogEntry {
   id: string;
@@ -248,4 +195,44 @@ export interface AdminServerSummary extends ServerWithMetrics {
   ownerName: string;
   ownerEmail: string;
   abuseStrikes?: number;
+}
+
+export const CHAT_REACTION_EMOJIS = ['👍', '❤️', '🔥', '🚀', '😂', '👀'] as const;
+export type ChatReactionEmoji = (typeof CHAT_REACTION_EMOJIS)[number];
+
+export interface ChatServerAttachment {
+  serverId: string;
+  serverName: string;
+  runtime: ServerRuntime;
+  status: ServerStatus;
+  port: number;
+}
+
+export interface ChatMessageReplyPreview {
+  id: string;
+  userId: string;
+  userName: string;
+  userRole: UserRole;
+  text: string;
+}
+
+export interface ChatMessageRecord {
+  id: string;
+  userId: string;
+  userName: string;
+  userRole: UserRole;
+  text: string;
+  replyTo?: ChatMessageReplyPreview | null;
+  attachment?: ChatServerAttachment | null;
+  reactions: Record<string, string[]>;
+  editedAt?: string | null;
+  createdAt: string;
+}
+
+export interface ChatOnlineUser {
+  userId: string;
+  name: string;
+  role: UserRole;
+  isTyping: boolean;
+  lastSeenAt: number;
 }

@@ -88,6 +88,7 @@ html[data-accent="pink"] { --acc: 255 122 168; }
   html {
     background-color: var(--bg);
     color: var(--text);
+    overflow-x: clip;
   }
 
   body {
@@ -95,7 +96,7 @@ html[data-accent="pink"] { --acc: 255 122 168; }
     background-color: var(--bg);
     color: var(--text);
     transition: background-color 0.45s var(--ease), color 0.25s;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   button:focus-visible,
@@ -551,6 +552,11 @@ select.zh-inp {
   border: var(--bw) solid var(--ink);
   border-radius: 17px;
   box-shadow: var(--sh-s);
+  max-width: 100%;
+}
+
+.zh-seg.grid {
+  display: grid;
 }
 
 .zh-seg button {
@@ -558,8 +564,9 @@ select.zh-inp {
   align-items: center;
   justify-content: center;
   gap: 6px;
+  min-width: 0;
   min-height: 36px;
-  padding: 6px 12px;
+  padding: 6px 10px;
   border-radius: 12px;
   font-weight: 700;
   font-size: 12.5px;
@@ -882,6 +889,41 @@ html[data-theme="dark"] .zh-warn {
   background-color: rgb(var(--acc) / 0.22);
 }
 
+.zh-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.zh-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Global Chat Zhaher 3D Speech Bubbles */
+.zh-msg-me {
+  background: var(--me);
+  color: var(--me-t);
+  border: var(--bw) solid var(--ink);
+  border-radius: 20px 20px 6px 20px;
+  box-shadow: 0 4px 0 var(--ink), inset 0 2px 0 rgb(255 255 255 / 0.45);
+}
+
+.zh-msg-them {
+  background: var(--them);
+  color: var(--text);
+  border: var(--bw) solid var(--ink);
+  border-radius: 20px 20px 20px 6px;
+  box-shadow: 0 4px 0 var(--ink), inset 0 2px 0 var(--hi);
+}
+
+@keyframes zh-msg-pop {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.zh-msg-enter {
+  animation: zh-msg-pop 0.22s var(--ease) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   #zh-bg .shape b,
   #zh-bg .moon,
@@ -889,6 +931,7 @@ html[data-theme="dark"] .zh-warn {
   .zh-logo::before,
   .zh-wave,
   .zh-rise,
+  .zh-msg-enter,
   .skeleton-shimmer {
     animation: none !important;
   }

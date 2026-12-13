@@ -939,7 +939,7 @@ export default function ServerConsoleTab({
           </div>
 
           <div
-            className="flex items-center gap-1 overflow-x-auto"
+            className="flex items-center gap-1 overflow-x-auto zh-no-scrollbar"
             role="group"
             aria-label="Filter stream log"
           >
@@ -1023,7 +1023,7 @@ export default function ServerConsoleTab({
         </div>
 
         {canSendInput && (
-          <div className="border-t-[2px] border-[#070a1a] bg-[#101630] px-3.5 py-2 flex items-center gap-1.5 overflow-x-auto">
+          <div className="border-t-[2px] border-[#070a1a] bg-[#101630] px-3.5 py-2 flex items-center gap-1.5 overflow-x-auto zh-no-scrollbar">
             <span className="text-[10.5px] font-mono font-bold text-slate-400 shrink-0 mr-1">
               Quick stdin:
             </span>

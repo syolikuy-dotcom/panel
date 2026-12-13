@@ -19,7 +19,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const access = requireServerAccess(req, id, 'power.control', 'servers:write');
+  const access = requireServerAccess(req, id, 'power.control');
   if (access.error) return access.error;
 
   try {

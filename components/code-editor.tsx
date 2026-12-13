@@ -327,7 +327,7 @@ export default function CodeEditor({
       ref={hostRef}
       data-testid="code-editor"
       data-language={resolveCodeLanguage(filename).name}
-      className="w-full min-h-[420px] bg-[#0b1024] text-slate-100"
+      className="w-full min-w-0 overflow-hidden min-h-[420px] bg-[#0b1024] text-slate-100"
     />
   );
 }
